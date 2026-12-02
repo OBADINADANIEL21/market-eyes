@@ -25,12 +25,16 @@ function updatedLabel(createdAt) {
 function SellerHeader({ entry }) {
   if (!entry.storeName) return null;
   return (
-    <div className="mb-3">
+    <div className="mb-3 flex items-center gap-3">
+      {entry.sellerAvatar
+        ? <img src={entry.sellerAvatar} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+        : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-soft text-sm" aria-hidden="true">🏪</span>}
       <div className="font-bold text-gray-900">
         {entry.storeName}
         {entry.sellerVerified && <span className="ml-1 text-blue-600" aria-label="Verified seller">✓ Verified</span>}
+        {entry.sellerSponsored && <span className="ml-2 rounded bg-yellow-300 px-2 py-0.5 text-[10px] font-extrabold text-yellow-950">SPONSORED</span>}
+        <div className="text-sm font-normal text-gray-500">{entry.sellerMarket || entry.market}</div>
       </div>
-      <div className="text-sm text-gray-500">{entry.sellerMarket || entry.market}</div>
     </div>
   );
 }

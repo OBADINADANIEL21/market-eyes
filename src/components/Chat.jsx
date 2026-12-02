@@ -73,7 +73,7 @@ export default function Chat({ chatId, goTo }) {
     setConversation(convo);
     const otherId = convo.participant_one === user.id ? convo.participant_two : convo.participant_one;
     const [{ data: person, error: personError }, { data: rows, error: messagesError }] = await Promise.all([
-      supabase.from("public_profiles").select("id,name,role,market,last_seen").eq("id", otherId).maybeSingle(),
+      supabase.from("public_profiles").select("id,name,role,market,last_seen,avatar_url").eq("id", otherId).maybeSingle(),
       supabase.from("messages").select("id,conversation_id,sender_id,receiver_id,message,message_type,audio_url,audio_size_bytes,is_read,created_at").eq("conversation_id", chatId).order("created_at", { ascending: true }).limit(200),
     ]);
     if (personError || messagesError) {
@@ -380,6 +380,9 @@ export default function Chat({ chatId, goTo }) {
   return <div className="mx-auto flex h-[calc(100dvh-10rem)] max-w-3xl flex-col px-3 py-4">
     <header className="flex items-center gap-3 rounded-t-2xl bg-white p-4 shadow">
       <button onClick={() => goTo("messages")} aria-label="Back to messages" className="text-xl">←</button>
+      {otherUser?.avatar_url
+        ? <img src={otherUser.avatar_url} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+        : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">{otherUser?.name?.[0]?.toUpperCase() ?? "?"}</span>}
       <div className="min-w-0 flex-1">
         <div className="truncate font-bold">{otherUser?.name ?? "Conversation"}</div>
         <div className={`flex items-center gap-1 text-xs ${isUserOnline(otherUser?.last_seen, now) ? "text-green-700" : "text-gray-500"}`}>

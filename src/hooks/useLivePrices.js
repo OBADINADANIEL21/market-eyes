@@ -72,6 +72,8 @@ function makeSupabasePrices(rows, rates, histories = []) {
       storeName: sellerProfile?.store_name ?? null,
       sellerMarket: sellerProfile?.market ?? null,
       sellerVerified: Boolean(sellerProfile?.verified),
+      sellerSponsored: Boolean(sellerProfile?.sponsored),
+      sellerAvatar: sellerProfile?.avatar_url ?? null,
       whatsappNumber: sellerProfile?.whatsapp_number ?? null,
       showWhatsapp: sellerProfile?.show_whatsapp ?? false,
       groupLink: sellerProfile?.group_link ?? null,
@@ -113,7 +115,7 @@ async function fetchSupabasePrices(from = 0) {
   if (sellerIds.length) {
     const { data: profileRows, error: sellerProfileError } = await supabase
       .from("seller_public_profiles")
-      .select("id,store_name,market,verified,show_whatsapp,whatsapp_number,group_link")
+      .select("id,store_name,market,verified,sponsored,avatar_url,show_whatsapp,whatsapp_number,group_link")
       .in("id", sellerIds);
     if (sellerProfileError) {
       console.warn("Seller contact details are unavailable:", sellerProfileError);

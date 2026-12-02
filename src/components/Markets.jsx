@@ -10,7 +10,6 @@ const inputClass = "w-full rounded-xl border-2 border-gray-200 bg-white px-4 py-
 export default function Markets() {
   const { prices, loading, loadingMore, hasMore, loadMore, rates } = useLivePrices();
   const { user } = useAuth();
-  const [tab, setTab] = useState("all");
   const [market, setMarket] = useState("");
   const [alertOpen, setAlertOpen] = useState(false);
   const [alertForm, setAlertForm] = useState({ item: "", market: "", target_price: "", currency: "NGN", contact: "" });
@@ -88,12 +87,9 @@ export default function Markets() {
       {notice && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-900">{notice}</p>}
 
       <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Market listings">
-        {[["all", "All Items"], ["market", "By Market"]].map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`rounded-full px-4 py-2 font-semibold ${tab === key ? "bg-brand text-white" : "bg-white text-gray-700"}`}>{label}</button>
-        ))}
-        {tab === "market" && <select aria-label="Choose a market" className={`${inputClass} max-w-sm`} value={market} onChange={(event) => setMarket(event.target.value)}>
+        <select aria-label="Choose a market" className={`${inputClass} max-w-sm`} value={market} onChange={(event) => setMarket(event.target.value)}>
           <option value="">All markets</option>{[...new Set([...markets, ...prices.map((entry) => entry.market)])].map((name) => <option key={name}>{name}</option>)}
-        </select>}
+        </select>
       </div>
 
       {loading && <p role="status" className="mb-4 text-gray-500">Loading market prices…</p>}

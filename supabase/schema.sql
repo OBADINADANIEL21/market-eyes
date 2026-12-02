@@ -135,6 +135,10 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null,
   phone text not null default '',
+  avatar_url text,
+  intro_media_url text,
+  intro_media_type text not null default 'image' check (intro_media_type in ('image', 'video')),
+  show_intro_media boolean not null default true,
   store_name text not null default '',
   whatsapp_number text not null default '',
   show_whatsapp boolean not null default true,
@@ -157,10 +161,20 @@ create table if not exists public.profiles (
 );
 
 alter table public.profiles
+  add column if not exists avatar_url text,
+  add column if not exists intro_media_url text,
+  add column if not exists intro_media_type text not null default 'image',
+  add column if not exists show_intro_media boolean not null default true,
   add column if not exists store_name text not null default '',
   add column if not exists whatsapp_number text not null default '',
   add column if not exists show_whatsapp boolean not null default true,
   add column if not exists group_link text not null default '';
+
+alter table public.profiles
+  drop constraint if exists profiles_intro_media_type_check;
+alter table public.profiles
+  add constraint profiles_intro_media_type_check
+  check (intro_media_type in ('image', 'video'));
 
 create table if not exists public.seller_profiles (
   id uuid primary key references public.profiles(id) on delete cascade,
@@ -910,9 +924,9 @@ revoke all on public.prices, public.reports, public.profiles, public.seller_prof
 grant select on public.prices, public.price_history to anon, authenticated;
 grant select on public.reports to authenticated;
 grant insert (name,country,city,market,item,unit,currency,price,photo_url) on public.reports to anon, authenticated;
-grant select (id,name,phone,store_name,whatsapp_number,show_whatsapp,group_link,role,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen,created_at) on public.profiles to authenticated;
+grant select (id,name,phone,avatar_url,intro_media_url,intro_media_type,show_intro_media,store_name,whatsapp_number,show_whatsapp,group_link,role,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen,created_at) on public.profiles to authenticated;
 grant insert (id,name,phone,role,market,data_saver,auto_download_vn,notify_message,notify_call) on public.profiles to authenticated;
-grant update (name,phone,store_name,whatsapp_number,show_whatsapp,group_link,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen) on public.profiles to authenticated;
+grant update (name,phone,avatar_url,intro_media_url,intro_media_type,show_intro_media,store_name,whatsapp_number,show_whatsapp,group_link,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen) on public.profiles to authenticated;
 grant select on public.public_profiles to authenticated;
 grant select on public.seller_public_profiles to anon, authenticated;
 grant select on public.seller_profiles to anon;
@@ -954,11 +968,14 @@ revoke all on function public.cast_price_vote(bigint,text,text,date) from public
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
   ('price-proofs', 'price-proofs', true, 204800, array['image/jpeg','image/png','image/webp']),
+  ('profile-media', 'profile-media', true, 26214400, array['image/jpeg','image/png','image/webp','video/mp4','video/webm']),
   ('chat-media', 'chat-media', false, 10485760, array['audio/webm','audio/ogg','audio/mp4','audio/mpeg'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Public can read price proof images" on storage.objects;
 drop policy if exists "Users can upload price proof images" on storage.objects;
+drop policy if exists "Public can read profile media" on storage.objects;
+drop policy if exists "Users can manage their profile media" on storage.objects;
 drop policy if exists "Conversation members can upload chat media" on storage.objects;
 drop policy if exists "Conversation members can read chat media" on storage.objects;
 create policy "Public can read price proof images" on storage.objects for select to anon, authenticated using (bucket_id = 'price-proofs');
@@ -967,6 +984,12 @@ create policy "Users can upload price proof images" on storage.objects for inser
     name like 'reports/%'
     or (auth.uid() is not null and split_part(name, '/', 1) = auth.uid()::text)
   )
+);
+create policy "Public can read profile media" on storage.objects for select to anon, authenticated using (bucket_id = 'profile-media');
+create policy "Users can manage their profile media" on storage.objects for all to authenticated using (
+  bucket_id = 'profile-media' and split_part(name, '/', 1) = auth.uid()::text
+) with check (
+  bucket_id = 'profile-media' and split_part(name, '/', 1) = auth.uid()::text
 );
 create policy "Conversation members can upload chat media" on storage.objects for insert to authenticated with check (
   bucket_id = 'chat-media'

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatPrice } from "../data";
 import { useLivePrices } from "../hooks/useLivePrices";
+import { useSiteSettings } from "../hooks/useSiteSettings";
 
 function getDailyChanges(prices, historyRows, now) {
   const cutoff = now - 24 * 60 * 60 * 1000;
@@ -27,6 +28,7 @@ function getDailyChanges(prices, historyRows, now) {
 
 export default function PriceBrief({ goTo }) {
   const { prices, historyRows, loading, loadingMore, hasMore, loadMore, dataSource } = useLivePrices();
+  const siteSettings = useSiteSettings();
   const [now, setNow] = useState(Date.now());
   const [audioMessage, setAudioMessage] = useState("");
   const changes = useMemo(() => getDailyChanges(prices, historyRows, now), [prices, historyRows, now]);
@@ -60,6 +62,12 @@ export default function PriceBrief({ goTo }) {
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
+  if (!siteSettings.brief_enabled) return <main className="mx-auto max-w-4xl px-4 py-8">
+    <button type="button" onClick={() => goTo("home")} className="mb-4 text-sm font-bold text-brand">← Home</button>
+    <h1 className="text-3xl font-extrabold">Daily price brief</h1>
+    <p role="status" className="mt-4 rounded-xl bg-gray-100 p-4 text-gray-700">The Daily Price Brief is currently turned off by the administrator.</p>
+  </main>;
+
   return <main className="mx-auto max-w-4xl px-4 py-8">
     <button type="button" onClick={() => goTo("home")} className="mb-4 text-sm font-bold text-brand">← Home</button>
     <h1 className="text-3xl font-extrabold">Daily price brief</h1>
@@ -69,7 +77,7 @@ export default function PriceBrief({ goTo }) {
     {loading && <p role="status" className="mt-5 text-gray-600">Loading price history…</p>}
     {changes.length > 0 && <>
       <div className="my-5 flex flex-wrap gap-2">
-        <button type="button" onClick={playRadio} className="rounded-xl bg-brand px-4 py-3 font-bold text-white">▶ Play audio</button>
+        {siteSettings.radio_enabled && <button type="button" onClick={playRadio} className="rounded-xl bg-brand px-4 py-3 font-bold text-white">▶ Play audio</button>}
         <button type="button" onClick={shareBrief} className="rounded-xl border px-4 py-3 font-bold">Forward brief to WhatsApp</button>
       </div>
       {audioMessage && <p role="status" className="mb-4 text-sm text-gray-600">{audioMessage}</p>}

@@ -4,23 +4,28 @@ import { supabase } from "../lib/supabase";
 import { fileAsDataUrl, uploadImage } from "../lib/uploads";
 import { queueItem } from "../lib/offlineQueue";
 import { readLocalCache, writeLocalCache } from "../lib/localCache";
+import { usePublicAd, useSiteSettings } from "../hooks/useSiteSettings";
+import AdBanner from "./AdBanner";
 
 const blank = { item: "", price: "", unit: "", market: "", city: "", country: "Nigeria", currency: "NGN" };
 const input = "w-full rounded-xl border-2 border-gray-200 px-4 py-3";
 
 export default function Seller({ goTo }) {
   const { user, profile } = useAuth();
+  const sellerAd = usePublicAd("seller");
+  const siteSettings = useSiteSettings();
   const [form, setForm] = useState({ ...blank, market: profile?.market ?? "" });
   const [photo, setPhoto] = useState(null);
   const [posts, setPosts] = useState([]);
   const [sellerProfile, setSellerProfile] = useState(null);
+  const [sellerProfileLoaded, setSellerProfileLoaded] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data: postRows, error: postError }, { data: seller, error: sellerError }] = await Promise.all([
       supabase.from("seller_posts").select("id,item,price,unit,market,city,country,currency,status,created_at,photo_url").eq("seller_id", user.id).eq("country", "Nigeria").order("created_at", { ascending: false }).limit(10),
-      supabase.from("seller_profiles").select("shop_name,trust_score,total_posts,market,verified").eq("id", user.id).maybeSingle(),
+      supabase.from("seller_profiles").select("shop_name,trust_score,total_posts,market,verified,status").eq("id", user.id).maybeSingle(),
     ]);
     if (postError || sellerError) {
       console.error("Could not load seller dashboard:", postError ?? sellerError);
@@ -30,14 +35,30 @@ export default function Seller({ goTo }) {
         setSellerProfile(cached.sellerProfile ?? null);
         setNotice("Offline: showing the last saved seller dashboard.");
       } else setNotice("Could not load seller details. Please refresh and try again.");
+      setSellerProfileLoaded(true);
       return;
     }
     setPosts(postRows ?? []);
     setSellerProfile(seller);
+    setSellerProfileLoaded(true);
     writeLocalCache(`market-eye-seller-${user.id}`, { posts: postRows ?? [], sellerProfile: seller });
   }, [user.id]);
 
   useEffect(() => { void load(); }, [load]);
+
+  if (!sellerProfileLoaded) return <main className="mx-auto max-w-2xl px-4 py-10" role="status">Loading seller access…</main>;
+  if (sellerProfile?.status === "pending") return <main className="mx-auto max-w-2xl px-4 py-10">
+    <h1 className="text-3xl font-extrabold">Seller application pending</h1>
+    <p className="mt-3 rounded-2xl bg-amber-50 p-5 text-amber-950">An administrator must approve your seller account before you can post prices or appear in seller listings.</p>
+  </main>;
+  if (sellerProfile?.status === "rejected") return <main className="mx-auto max-w-2xl px-4 py-10">
+    <h1 className="text-3xl font-extrabold">Seller application not approved</h1>
+    <p className="mt-3 rounded-2xl bg-red-50 p-5 text-red-900">Your seller application was not approved. Contact the MARKET EYE administrator for help.</p>
+  </main>;
+  if (!sellerProfile) return <main className="mx-auto max-w-2xl px-4 py-10" role="alert">
+    <h1 className="text-2xl font-extrabold">Seller access unavailable</h1>
+    <p className="mt-3 rounded-2xl bg-amber-50 p-5 text-amber-950">Your seller approval status could not be confirmed. Reconnect and try again; price posts are disabled until approval is verified.</p>
+  </main>;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -99,5 +120,6 @@ export default function Seller({ goTo }) {
       <h2 className="mb-3 text-2xl font-bold">Your latest price posts</h2>
       {posts.length ? <ul className="space-y-3">{posts.map((post) => <li key={post.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 shadow"><div><b>{post.item}</b> · {post.price} {post.currency} / {post.unit}<div className="text-sm text-gray-500">{post.market}, {post.city}</div><div className="text-xs text-gray-400">{new Date(post.created_at).toLocaleString()}</div></div><span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold capitalize">{post.status}</span></li>)}</ul> : <p className="rounded-xl bg-white p-5 text-gray-500">No price posts yet.</p>}
     </section>
+    <AdBanner ad={sellerAd} enabled={siteSettings.ads_enabled} className="mt-8" />
   </div>;
 }

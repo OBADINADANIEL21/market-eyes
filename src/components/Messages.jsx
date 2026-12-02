@@ -17,7 +17,7 @@ export default function Messages({ goTo }) {
 
   const load = useCallback(async () => {
     const [peopleResult, convoResult] = await Promise.all([
-      supabase.from("public_profiles").select("id,name,role,market,last_seen").neq("id", user.id).order("name").limit(100),
+      supabase.from("public_profiles").select("id,name,role,market,last_seen,avatar_url").neq("id", user.id).order("name").limit(100),
       supabase.from("conversations").select("id,participant_one,participant_two,last_message,last_message_at").or(`participant_one.eq.${user.id},participant_two.eq.${user.id}`).order("last_message_at", { ascending: false }),
     ]);
     const error = peopleResult.error ?? convoResult.error;
@@ -113,7 +113,7 @@ export default function Messages({ goTo }) {
       const chat = conversations.find((row) => row.participant_one === a && row.participant_two === b);
       const online = isUserOnline(person.last_seen, now);
       return <li key={person.id}><button disabled={busy} onClick={() => void openConversation(person)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-emerald-50">
-        <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-emerald-100 text-lg font-bold text-brand">{person.name?.[0]?.toUpperCase() ?? "?"}<span aria-label={online ? "Online" : "Offline"} className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${online ? "bg-green-500" : "bg-gray-300"}`} /></span>
+        <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-emerald-100 text-lg font-bold text-brand">{person.avatar_url ? <img src={person.avatar_url} alt="" className="h-12 w-12 rounded-full object-cover" /> : person.name?.[0]?.toUpperCase() ?? "?"}<span aria-label={online ? "Online" : "Offline"} className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${online ? "bg-green-500" : "bg-gray-300"}`} /></span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2 font-bold">{person.name || "MARKET EYE user"}<span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs capitalize">{person.role}</span></span>
           <span className="block truncate text-xs text-gray-500">{person.market || "Market not set"}</span>

@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
 
     const { data, error } = await supabase
       .from("profiles")
-      .select("id,name,phone,store_name,whatsapp_number,show_whatsapp,group_link,role,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen")
+      .select("id,name,phone,avatar_url,show_intro_on_start,store_name,whatsapp_number,show_whatsapp,group_link,role,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen")
       .eq("id", user.id)
       .maybeSingle();
     if (error) {
@@ -36,12 +36,22 @@ export function AuthProvider({ children }) {
     }
 
     let active = true;
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) console.error("Could not restore session:", error);
-      if (!active) return;
-      setSession(data.session);
-      setLoading(false);
-      if (data.session?.user) void loadProfile(data.session.user);
+    supabase.auth.getSession().then(async ({ data, error }) => {
+      try {
+        if (error) console.error("Could not restore session:", error);
+        if (!active) return;
+        setSession(data.session);
+        if (data.session?.user) await loadProfile(data.session.user);
+        else setProfile(null);
+      } catch (loadError) {
+        console.error("Could not restore account profile:", loadError);
+        setProfile(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }).catch((error) => {
+      console.error("Could not restore session:", error);
+      if (active) setLoading(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
@@ -51,8 +61,17 @@ export function AuthProvider({ children }) {
         setProfile(null);
         setLoading(false);
       } else {
-        queueMicrotask(() => {
-          if (active) void loadProfile(nextSession.user);
+        setLoading(true);
+        queueMicrotask(async () => {
+          if (!active) return;
+          try {
+            await loadProfile(nextSession.user);
+          } catch (error) {
+            console.error("Could not load signed-in profile:", error);
+            setProfile(null);
+          } finally {
+            if (active) setLoading(false);
+          }
         });
       }
     });

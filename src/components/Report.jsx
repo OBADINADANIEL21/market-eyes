@@ -227,9 +227,12 @@ export default function Report() {
     "w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:border-brand focus:outline-none font-medium bg-white";
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10">
-      <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-2">{t("report.title")}</h1>
-      {!mama && <p className="text-gray-500 mb-8">{t("report.subtitle")}</p>}
+    <div className="mx-auto max-w-4xl px-4 py-6 md:py-8">
+      <header className="mb-6">
+        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand">MARKET EYE · NIGERIA</p>
+        <h1 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">{t("report.title")}</h1>
+        {!mama && <p className="mt-1 text-sm text-gray-500">{t("report.subtitle")}</p>}
+      </header>
       <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-950">
         Reports are community-submitted and should be checked at the market. Reports made offline will sync when your connection returns.
       </div>
@@ -251,7 +254,7 @@ export default function Report() {
 
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl shadow-lg p-6 md:p-8 grid md:grid-cols-2 gap-5 mb-10"
+        className="mb-10 grid gap-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 md:grid-cols-2"
       >
         <div className="md:col-span-2 rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-900">
           {t("report.coverage")}

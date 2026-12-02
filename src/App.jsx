@@ -1,10 +1,13 @@
-import { Component, Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SettingsProvider, useSettings } from "./context/SettingsContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import { supabase } from "./lib/supabase";
 import { syncOfflineQueue } from "./lib/offlineQueue";
+import { useSiteSettings } from "./hooks/useSiteSettings";
+import IntroScreen from "./components/IntroScreen";
+import TimedPopupAd from "./components/TimedPopupAd";
 
 const Home = lazy(() => import("./components/Home"));
 const Search = lazy(() => import("./components/Search"));
@@ -23,6 +26,7 @@ const Chat = lazy(() => import("./components/Chat"));
 const Profile = lazy(() => import("./components/Profile"));
 const PendingSync = lazy(() => import("./components/PendingSync"));
 const VerifiedSellers = lazy(() => import("./components/VerifiedSellers"));
+const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
 
 const pages = {
   home: { labelKey: "nav.home", label: "Home", icon: "🏠", component: Home, path: "/" },
@@ -41,7 +45,9 @@ const pages = {
   messages: { labelKey: "nav.messages", label: "Messages", icon: "💬", component: Messages, path: "/messages", protected: true },
   chat: { labelKey: "nav.messages", label: "Chat", icon: "💬", component: Chat, path: "/chat", protected: true },
   profile: { labelKey: "nav.profile", label: "Profile", icon: "👤", component: Profile, path: "/profile", protected: true },
+  settings: { labelKey: "nav.profile", label: "Settings", icon: "⚙️", component: Profile, path: "/settings", protected: true },
   "pending-sync": { labelKey: "nav.sync", label: "Pending sync", icon: "⏳", component: PendingSync, path: "/pending-sync", protected: true },
+  admin: { labelKey: "nav.admin", label: "Admin", icon: "🛡️", component: AdminDashboard, path: "/admin", protected: true, admin: true },
 };
 
 function routeFromLocation() {
@@ -92,14 +98,19 @@ class PageErrorBoundary extends Component {
 function Shell() {
   const { mama } = useSettings();
   const { user, profile, loading } = useAuth();
+  const siteSettings = useSiteSettings();
   const [route, setRoute] = useState(routeFromLocation);
   const [online, setOnline] = useState(navigator.onLine);
   const [slowNetwork, setSlowNetwork] = useState(false);
   const [toast, setToast] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
   const [missedCallCount, setMissedCallCount] = useState(0);
+  const [introChecked, setIntroChecked] = useState(false);
+  const [introVisible, setIntroVisible] = useState(false);
+  const introInitialized = useRef(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState(() => routeFromLocation().query);
   const page = route.page;
+  const closeIntro = useCallback(() => setIntroVisible(false), []);
 
   useEffect(() => {
     document.getElementById("startup-splash")?.remove();
@@ -139,6 +150,13 @@ function Shell() {
   useEffect(() => {
     if (pages[page]?.protected && !loading && !user) navigate("auth");
   }, [page, loading, user]);
+
+  useEffect(() => {
+    if (loading || siteSettings.loading || introInitialized.current) return;
+    introInitialized.current = true;
+    setIntroVisible(Boolean(siteSettings.intro_enabled && profile?.show_intro_on_start !== false));
+    setIntroChecked(true);
+  }, [loading, profile?.show_intro_on_start, siteSettings.intro_enabled, siteSettings.loading]);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -226,13 +244,14 @@ function Shell() {
 
   const CurrentPage = pages[page]?.component ?? Home;
   const denied = page === "seller" && profile?.role !== "seller";
-  const moderatorOnly = page === "pending" && !["moderator", "admin"].includes(profile?.role);
+  const adminOnly = ["pending", "admin"].includes(page) && profile?.role !== "admin";
   const visiblePages = useMemo(() => Object.fromEntries(
     Object.entries(pages).filter(([key]) =>
       ["home", "markets", "search", "compare", "report"].includes(key) ||
       (key === "auth" && !user) ||
       (key === "seller" && profile?.role === "seller") ||
-      (key === "pending" && ["moderator", "admin"].includes(profile?.role)) ||
+      (key === "pending" && profile?.role === "admin") ||
+      (key === "admin" && profile?.role === "admin") ||
       (["messages", "profile", "pending-sync"].includes(key) && Boolean(user))
     )
   ), [user, profile]);
@@ -252,7 +271,7 @@ function Shell() {
       <main key={`${page}-${route.chatId ?? ""}`} className="page-enter flex-1 pb-20 md:pb-0">
         {loading && pages[page]?.protected ? (
           <div className="p-10 text-center" role="status">Loading your account…</div>
-        ) : !user && pages[page]?.protected ? null : denied || moderatorOnly ? (
+        ) : !user && pages[page]?.protected ? null : denied || adminOnly ? (
           <div className="mx-auto max-w-xl p-10 text-center" role="alert">
             <h1 className="text-2xl font-bold">This page is restricted</h1>
             <p className="mt-2 text-gray-600">Your account does not have permission to access this area.</p>
@@ -263,6 +282,7 @@ function Shell() {
             <Suspense fallback={<div className="p-10 text-center" role="status">Loading…</div>}>
               <CurrentPage
                 goTo={navigate}
+                section={page === "settings" ? "settings" : "profile"}
                 chatId={route.chatId}
                 authMode={route.authMode}
                 searchQuery={globalSearchQuery}
@@ -272,18 +292,33 @@ function Shell() {
           </PageErrorBoundary>
         )}
       </main>
-      {user && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-white/95 p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lg md:hidden" aria-label="Bottom navigation">
-          {[["home", "🏠"], ["markets", "🛍️"], ["messages", "💬"], ["seller", "🏪"], ["profile", "👤"]]
-            .filter(([key]) => key !== "seller" || profile?.role === "seller")
-            .map(([key, icon]) => (
-              <button key={key} onClick={() => navigate(key)} className={`min-h-12 rounded-lg text-xs font-semibold ${page === key || (key === "messages" && page === "chat") ? "text-brand" : "text-gray-500"}`}>
-                <span className="relative block text-lg">{icon}{key === "messages" && (unreadCount + missedCallCount > 0) && <span className="absolute -right-2 -top-1 rounded-full bg-red-600 px-1.5 text-[10px] text-white">{unreadCount + missedCallCount}</span>}</span>{pages[key].label}
-              </button>
-            ))}
-        </nav>
-      )}
+      {page !== "chat" && <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gray-200 bg-white/95 p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur md:hidden" aria-label="Bottom navigation">
+        {[
+          ["home", "Home", "🏠"],
+          ["markets", "Markets", "🛍️"],
+          ["compare", "Compare", "⚖️"],
+          ["report", "Report", "📝"],
+          [user ? "profile" : "auth", user ? "Profile" : "Log in", user ? "👤" : "🔐"],
+        ].map(([key, label, icon]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => navigate(key)}
+            aria-current={page === key ? "page" : undefined}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold ${page === key ? "bg-brand-soft text-brand" : "text-gray-500"}`}
+          >
+            {key === "profile" && profile?.avatar_url
+              ? <img src={profile.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
+              : key === "profile"
+                ? <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-soft text-xs font-extrabold text-brand" aria-hidden="true">{profile?.name?.trim()?.[0]?.toUpperCase() || profile?.phone?.trim()?.[0] || user?.email?.[0]?.toUpperCase() || "M"}</span>
+                : <span className="text-lg" aria-hidden="true">{icon}</span>}
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>}
       <Footer />
+      {introChecked && introVisible && <IntroScreen settings={siteSettings} onClose={closeIntro} />}
+      {introChecked && !introVisible && <TimedPopupAd settings={siteSettings} />}
     </div>
   );
 }

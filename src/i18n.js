@@ -17,6 +17,7 @@ export const translations = {
     "nav.messages": "Messages",
     "nav.profile": "Profile",
     "nav.sync": "Pending sync",
+    "nav.admin": "Admin",
     "toggle.mama": "Mama Mode",
 
     // Hero

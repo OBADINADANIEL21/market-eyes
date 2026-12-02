@@ -1,25 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { itemEmoji } from "../data";
-import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
 import { useLivePrices } from "../hooks/useLivePrices";
 import PriceCard from "./PriceCard";
 import EmptyState from "./EmptyState";
+import { usePublicAd, useSiteSettings } from "../hooks/useSiteSettings";
+import AdBanner from "./AdBanner";
 
 const selectCls =
   "w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:border-brand focus:outline-none font-medium bg-white";
 
 export default function Search({ goTo, searchQuery = "", onSearchChange = () => {} }) {
-  const { profile } = useAuth();
   const { t, mama, lang } = useSettings();
   const { prices, rates, loading, loadingMore, hasMore, loadMore, lastUpdated, now, dataSource, dataError } = useLivePrices();
+  const priceAd = usePublicAd("price");
+  const siteSettings = useSiteSettings();
   const [city, setCity] = useState("");
   const query = searchQuery;
   const setQuery = onSearchChange;
   const [filtersOpen, setFiltersOpen] = useState(true);
-  const [storeQuery, setStoreQuery] = useState("");
-  const [storeFilterMode, setStoreFilterMode] = useState("all");
-  const [listingMode, setListingMode] = useState("all");
+  const [searchField, setSearchField] = useState("all");
   const [marketFilter, setMarketFilter] = useState("");
   const [voiceStatus, setVoiceStatus] = useState("");
   const recognitionRef = useRef(null);
@@ -49,6 +49,7 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript.trim();
       const normalized = transcript.toLowerCase();
+      setSearchField("all");
       const itemMatch = prices.find((price) => normalized.includes(price.item.split(" (")[0].toLowerCase()));
       const marketMatch = prices.find((price) =>
         normalized.includes(price.market.toLowerCase()) ||
@@ -57,7 +58,6 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
       const itemQuery = itemMatch?.item.split(" (")[0] ?? transcript;
       setQuery(itemQuery);
       if (marketMatch) {
-        setListingMode("market");
         setMarketFilter(marketMatch.market);
       }
       const matchedPrice = prices.find((price) =>
@@ -98,14 +98,13 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
     const q = query.toLowerCase();
     return prices.filter((p) => {
       const matchCity = !city || p.city === city;
-      const matchQuery = !q || p.item.toLowerCase().includes(q) || p.market.toLowerCase().includes(q) || p.storeName?.toLowerCase().includes(q);
-      const matchMarket = listingMode !== "market" || !marketFilter || p.market === marketFilter;
-      const matchStore = !storeQuery || p.storeName?.toLowerCase().includes(storeQuery.toLowerCase());
-      const myMarket = profile?.market?.trim().toLowerCase();
-      const matchMyMarket = storeFilterMode !== "my-market" || Boolean(myMarket && (p.sellerMarket || p.market).trim().toLowerCase() === myMarket);
-      return matchCity && matchQuery && matchMarket && matchStore && matchMyMarket;
-    });
-  }, [city, query, storeQuery, storeFilterMode, profile?.market, listingMode, marketFilter, prices]);
+      const matchQuery = !q || (searchField === "store"
+        ? p.storeName?.toLowerCase().includes(q)
+        : p.item.toLowerCase().includes(q) || p.market.toLowerCase().includes(q) || p.storeName?.toLowerCase().includes(q));
+      const matchMarket = !marketFilter || p.market === marketFilter;
+      return matchCity && matchQuery && matchMarket;
+    }).sort((a, b) => Number(b.sellerSponsored) - Number(a.sellerSponsored));
+  }, [city, query, searchField, marketFilter, prices]);
 
   // Average per item+city — a price >20% above it gets a cheat alert
   const averages = useMemo(() => {
@@ -121,27 +120,28 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
     return avg;
   }, [prices]);
 
-  const hasFilters = Boolean(city || query || storeQuery || marketFilter || storeFilterMode === "my-market");
+  const hasFilters = Boolean(city || query || marketFilter);
   const clearFilters = () => {
     setCity("");
     setQuery("");
-    setStoreQuery("");
-    setStoreFilterMode("all");
+    setSearchField("all");
     setMarketFilter("");
-    setListingMode("all");
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-10">
-      <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-2">{t("search.title")}</h1>
-      {!mama && <p className="text-gray-500 mb-8">{t("search.subtitle")}</p>}
+    <div className="mx-auto max-w-7xl px-4 py-6 md:py-8">
+      <header className="mb-6">
+        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand">MARKET EYE · NIGERIA</p>
+        <h1 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">{t("search.title")}</h1>
+        {!mama && <p className="mt-1 text-sm text-gray-500">{t("search.subtitle")}</p>}
+      </header>
       {dataSource !== "supabase" && !loading && (
         <div role="status" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           {dataError ? "Price listings could not be loaded. Check your connection and try again." : "No verified market prices are available yet. Estimates are not shown."}
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">Find prices</h2>
           <p className="text-sm text-gray-500">Search results with filters for market, city and store.</p>
@@ -156,22 +156,38 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
           {filtersOpen ? "Hide filters" : "Filters"}
         </button>
       </div>
-      {filtersOpen && <div id="price-search-filters">
+      {filtersOpen && <div id="price-search-filters" className="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
       {/* Filters */}
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Price search mode">
-        {[["all", "All Items"], ["market", "By Market"]].map(([value, label]) => <button key={value} role="tab" aria-selected={listingMode === value} onClick={() => setListingMode(value)} className={`rounded-full px-4 py-2 font-semibold ${listingMode === value ? "bg-brand text-white" : "bg-white text-gray-700"}`}>{label}</button>)}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor="price-search-field">Search by</label>
+        <select
+          id="price-search-field"
+          value={searchField}
+          onChange={(event) => setSearchField(event.target.value)}
+          className={`${selectCls} sm:w-44`}
+        >
+          <option value="all">All results</option>
+          <option value="store">By store</option>
+        </select>
+        <button
+          type="button"
+          onClick={startVoiceSearch}
+          className="shrink-0 w-12 md:w-auto md:px-4 rounded-xl border-2 border-brand bg-brand-soft text-brand text-xl font-bold hover:bg-brand hover:text-white transition-colors"
+          aria-label={lang === "pn" ? "Talk make we search" : "Search with voice"}
+          title={lang === "pn" ? "Talk make we search" : "Voice search"}
+        >
+          🎤
+        </button>
+        <span className="text-sm text-gray-500">Use the search bar at the top; choose “By store” to find a shop.</span>
+        {voiceStatus && <p className="w-full text-xs font-semibold text-gray-500" role="status" aria-live="polite">{voiceStatus}</p>}
       </div>
-      <div className="mb-4 flex gap-2" role="group" aria-label="Store filter">
-        <button type="button" aria-pressed={storeFilterMode === "all"} onClick={() => setStoreFilterMode("all")} className={`rounded-full px-4 py-2 font-semibold ${storeFilterMode === "all" ? "bg-brand text-white" : "bg-white text-gray-700"}`}>All Stores</button>
-        <button type="button" aria-pressed={storeFilterMode === "my-market"} disabled={!profile?.market} onClick={() => setStoreFilterMode("my-market")} className={`rounded-full px-4 py-2 font-semibold disabled:opacity-50 ${storeFilterMode === "my-market" ? "bg-brand text-white" : "bg-white text-gray-700"}`}>My Market</button>
-      </div>
-      <div className="bg-white rounded-2xl shadow-lg p-5 mb-6 grid md:grid-cols-3 gap-4">
-        {listingMode === "market" && <div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1">Market</label>
           <select value={marketFilter} onChange={(event) => setMarketFilter(event.target.value)} className={selectCls}>
             <option value="">All markets</option>{[...new Set(prices.map((price) => price.market))].map((name) => <option key={name}>{name}</option>)}
           </select>
-        </div>}
+        </div>
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1">{t("search.country")}</label>
           <div className={`${selectCls} text-gray-700`}>🇳🇬 {t("search.nigeria")}</div>
@@ -185,50 +201,22 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
             ))}
           </select>
         </div>
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Refine item search or use voice</label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("search.placeholder")}
-              className={selectCls}
-              aria-label={lang === "pn" ? "Search item with your voice" : "Search item"}
-            />
-            <button
-              type="button"
-              onClick={startVoiceSearch}
-              className="shrink-0 w-12 md:w-auto md:px-4 rounded-xl border-2 border-brand bg-brand-soft text-brand text-xl font-bold hover:bg-brand hover:text-white transition-colors"
-              aria-label={lang === "pn" ? "Talk make we search" : "Search with voice"}
-              title={lang === "pn" ? "Talk make we search" : "Voice search"}
-            >
-              🎤
-            </button>
-          </div>
-          {voiceStatus && (
-            <p className="mt-2 text-xs font-semibold text-gray-500" role="status" aria-live="polite">
-              {voiceStatus}
-            </p>
-          )}
-        </div>
-        <div className="md:col-span-3">
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Search by store name</label>
-          <input type="search" value={storeQuery} onChange={(event) => setStoreQuery(event.target.value)} placeholder="e.g. Mama Nkechi Stores" className={selectCls} />
-        </div>
       </div>
       </div>}
 
       {/* Quick-pick emoji chips (great for Mama Mode) */}
-      <div className="flex flex-wrap items-center gap-2 mb-6" role="group" aria-label={t("search.quick")}>
+      <div className="no-scrollbar mb-5 flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible" role="group" aria-label={t("search.quick")}>
         {Object.entries(itemEmoji).map(([name, emoji]) => {
           const active = query.toLowerCase() === name.toLowerCase();
           return (
             <button
               key={name}
-              onClick={() => setQuery(active ? "" : name)}
+              onClick={() => {
+                setSearchField("all");
+                setQuery(active ? "" : name);
+              }}
               aria-pressed={active}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-full font-semibold text-sm border-2 transition-all duration-200 hover:scale-105 ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-semibold transition-colors ${
                 active
                   ? "bg-brand text-white border-brand shadow"
                   : "bg-white text-gray-700 border-gray-200 hover:border-brand"
@@ -243,7 +231,7 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
       </div>
 
       {/* Results */}
-      <div className="text-sm text-gray-500 mb-4" aria-live="polite">
+      <div className="mb-4 flex items-center justify-between text-sm text-gray-500" aria-live="polite">
         {t(filtered.length === 1 ? "search.foundOne" : "search.foundMany", { n: filtered.length })}
       </div>
 
@@ -253,18 +241,21 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
           const isCheat =
             p.priceSource === "supabase" && Boolean(avg) && p.price > avg * 1.2;
           return (
-            <div key={p.id} className="card-enter" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
-              <PriceCard
-                entry={p}
-                isCheat={isCheat}
-                loading={loading}
-                lastUpdated={lastUpdated}
-                now={now}
-                rates={rates}
-                goTo={goTo}
-                prices={prices}
-              />
-            </div>
+            <Fragment key={p.id}>
+              <div className="card-enter" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
+                <PriceCard
+                  entry={p}
+                  isCheat={isCheat}
+                  loading={loading}
+                  lastUpdated={lastUpdated}
+                  now={now}
+                  rates={rates}
+                  goTo={goTo}
+                  prices={prices}
+                />
+              </div>
+              {(i + 1) % 6 === 0 && <AdBanner ad={priceAd} enabled={siteSettings.ads_enabled} className="md:col-span-2 lg:col-span-3" />}
+            </Fragment>
           );
         })}
       </div>}

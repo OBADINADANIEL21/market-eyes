@@ -4,15 +4,13 @@ export default function Footer() {
   const { t, mama } = useSettings();
 
   return (
-    <footer className="bg-brand text-white mt-16">
-      <div className="max-w-7xl mx-auto px-4 py-10 text-center">
-        <div className="text-xl font-extrabold mb-2">👁 MARKET EYE</div>
-        {!mama && (
-          <>
-            <p className="text-emerald-200 text-sm max-w-md mx-auto">{t("footer.tagline")}</p>
-            <p className="text-emerald-300/60 text-xs mt-6">{t("footer.copy")}</p>
-          </>
-        )}
+    <footer className="mt-8 bg-brand pb-[calc(4rem+env(safe-area-inset-bottom))] text-white md:pb-0">
+      <div className="mx-auto grid max-w-7xl gap-3 px-4 py-7 sm:grid-cols-2 sm:items-center md:py-9">
+        <div>
+          <div className="text-lg font-extrabold">👁 MARKET EYE</div>
+          {!mama && <p className="mt-1 max-w-md text-sm text-emerald-100">{t("footer.tagline")}</p>}
+        </div>
+        {!mama && <p className="text-xs text-emerald-200 sm:text-right">{t("footer.copy")}</p>}
       </div>
     </footer>
   );

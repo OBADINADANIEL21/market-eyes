@@ -65,20 +65,17 @@ function LanguageToggle() {
   ];
 
   return (
-    <div className="flex bg-gray-100 rounded-xl p-1" role="group" aria-label="Language">
-      {options.map(({ code, label }) => (
-        <button
-          key={code}
-          onClick={() => setLang(code)}
-          aria-pressed={lang === code}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors duration-200 ${
-            lang === code ? "bg-brand text-white shadow" : "text-gray-600 hover:text-brand"
-          }`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <>
+      <label className="sr-only" htmlFor="market-eye-language">Language</label>
+      <select
+        id="market-eye-language"
+        value={lang}
+        onChange={(event) => setLang(event.target.value)}
+        className="min-h-10 rounded-xl border border-gray-200 bg-white px-2 text-xs font-bold text-gray-700"
+      >
+        {options.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+      </select>
+    </>
   );
 }
 
@@ -119,81 +116,85 @@ function MamaToggle() {
 
 export default function Navbar({ pages, page, setPage, searchValue, onSearchChange }) {
   const { t, mama } = useSettings();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   return (
     <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md shadow-md">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3">
-        <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={() => setPage("home")}
-          className="flex shrink-0 items-center gap-2 self-start"
-          aria-label="MARKET EYE"
-        >
-          <span className="logo-eye w-10 h-10 bg-brand text-white rounded-xl flex items-center justify-center text-xl font-extrabold">
-            👁
-          </span>
-          {!mama && (
-            <span className="text-xl md:text-2xl font-extrabold text-brand">
-              MARKET <span className="text-gray-900">EYE</span>
-            </span>
-          )}
-        </button>
-
-        <form
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setPage("search", { query: searchValue });
-          }}
-          className="order-last flex basis-full items-center gap-2 rounded-2xl border-2 border-gray-200 bg-gray-50 p-1.5 transition-colors focus-within:border-brand md:order-none md:min-w-0 md:flex-1 md:basis-auto"
-        >
-          <span className="pl-2 text-gray-400" aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            value={searchValue}
-            onFocus={() => {
-              if (page !== "search") setPage("search", { query: searchValue });
-            }}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder={mama ? "Find a price" : "Search products, markets and stores"}
-            aria-label="Search products, markets and stores"
-            className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm outline-none placeholder:text-gray-400"
-          />
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
           <button
-            type="submit"
-            className="shrink-0 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
+            onClick={() => setPage("home")}
+            className="flex shrink-0 items-center gap-2"
+            aria-label="MARKET EYE"
           >
-            {mama ? "Find" : "Search"}
+            <span className="logo-eye flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-xl font-extrabold text-white">
+              👁
+            </span>
+            {!mama && (
+              <span className="hidden text-lg font-extrabold text-brand sm:inline md:text-xl">
+                MARKET <span className="text-gray-900">EYE</span>
+              </span>
+            )}
           </button>
-        </form>
 
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <LanguageToggle />
-          <MamaToggle />
-          <InstallAppButton />
-          {user ? (
-            <button
-              type="button"
-              onClick={async () => {
-                const { error } = await supabase.auth.signOut();
-                if (error) console.error("Could not sign out:", error);
-                else setPage("home");
+          <form
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPage("search", { query: searchValue });
+            }}
+            className="col-span-3 order-last flex min-w-0 items-center gap-2 rounded-2xl border-2 border-gray-200 bg-gray-50 p-1.5 transition-colors focus-within:border-brand md:col-span-1 md:col-start-2 md:order-none"
+          >
+            <span className="pl-2 text-gray-400" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              value={searchValue}
+              onFocus={() => {
+                if (page !== "search") setPage("search", { query: searchValue });
               }}
-              className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:border-brand hover:text-brand"
-            >
-              {mama ? "↪" : t("nav.logout")}
-            </button>
-          ) : (
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder={mama ? "Find a price" : "Search prices, items, markets or stores"}
+              aria-label="Search prices, items, markets or stores"
+              className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm outline-none placeholder:text-gray-400"
+            />
             <button
-              type="button"
-              onClick={() => setPage("auth")}
-              className="rounded-xl bg-brand px-3 py-2 text-xs font-bold text-white"
+              type="submit"
+              className="shrink-0 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
             >
-              {mama ? "👤" : t("nav.auth")}
+              {mama ? "Find" : "Search"}
             </button>
-          )}
-        </div>
+          </form>
+
+          <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 md:col-span-1 md:col-start-3">
+            <LanguageToggle />
+            <MamaToggle />
+            <InstallAppButton />
+            {user ? (
+              <>
+                {profile?.role === "admin" && <span className="rounded-lg bg-red-700 px-2 py-1 text-[10px] font-extrabold tracking-wide text-white">ADMIN MODE</span>}
+                <button type="button" onClick={() => setPage("profile")} className="grid h-10 w-10 place-items-center rounded-full border border-gray-200 text-xs font-bold text-brand hover:border-brand" aria-label="Open profile">
+                  {profile?.avatar_url
+                    ? <img src={profile.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" />
+                    : <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-sm font-extrabold" aria-hidden="true">{profile?.name?.trim()?.[0]?.toUpperCase() || profile?.phone?.trim()?.[0] || user?.email?.[0]?.toUpperCase() || "M"}</span>}
+                </button>
+                <button type="button" onClick={async () => {
+                  const { error } = await supabase.auth.signOut();
+                  if (error) console.error("Could not sign out:", error);
+                  else setPage("home");
+                }} className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700 hover:border-brand hover:text-brand">
+                  {mama ? "↪" : t("nav.logout")}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPage("auth")}
+                className="rounded-xl bg-brand px-3 py-2 text-xs font-bold text-white"
+              >
+                {mama ? "👤" : t("nav.auth")}
+              </button>
+            )}
+          </div>
         </div>
 
         <nav className="w-full min-w-0 xl:flex-1" aria-label="Main">
