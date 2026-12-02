@@ -62,6 +62,7 @@ create policy "Admins manage ads"
   with check (public.is_market_moderator());
 
 drop policy if exists "Seller profiles are public" on public.seller_profiles;
+drop policy if exists "Approved seller profiles are public" on public.seller_profiles;
 create policy "Approved seller profiles are public"
   on public.seller_profiles for select to anon, authenticated
   using (status = 'approved' or id = auth.uid() or public.is_market_moderator());
