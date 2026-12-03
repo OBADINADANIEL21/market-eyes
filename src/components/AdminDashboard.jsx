@@ -9,6 +9,7 @@ const tabs = [
   ["listings", "Listings & sellers"],
   ["intro", "Manage intro"],
   ["ads", "Manage ads"],
+  ["google-adsense", "Google AdSense - Daniel"],
 ];
 
 const emptySiteSettings = {
@@ -18,6 +19,13 @@ const emptySiteSettings = {
   ads_enabled: true,
   brief_enabled: true,
   radio_enabled: true,
+  adsense_enabled: false,
+  adsense_client: "ca-pub-1435628486359925",
+  adsense_slot: "6180842374",
+  adsense_label: "Daniel",
+  adsense_position: "top",
+  adsense_show_on: "home",
+  adsense_status: "paused",
 };
 
 const adFormDefaults = {
@@ -67,7 +75,7 @@ export default function AdminDashboard() {
       priceQuery.limit(1000),
       sellerQuery.limit(1000),
       supabase.from("market_ads").select("id,placement,title,body,image_url,destination_url,seller_id,active,created_at").order("created_at", { ascending: false }).limit(50),
-      supabase.from("site_settings").select("intro_enabled,intro_video_url,intro_image_urls,ads_enabled,brief_enabled,radio_enabled").eq("id", true).maybeSingle(),
+      supabase.from("site_settings").select("intro_enabled,intro_video_url,intro_image_urls,ads_enabled,brief_enabled,radio_enabled,adsense_enabled,adsense_client,adsense_slot,adsense_label,adsense_position,adsense_show_on,adsense_status").eq("id", true).maybeSingle(),
     ]);
     const failed = [summaryResult, priceResult, sellerResult, adsResult, settingsResult].find((result) => result.error);
     if (failed) throw failed.error;
@@ -148,6 +156,54 @@ export default function AdminDashboard() {
     });
     if (error) throw error;
   });
+
+  const saveGoogleAdsSettings = (event) => {
+    event.preventDefault();
+    const client = siteSettings.adsense_client.trim();
+    const slot = siteSettings.adsense_slot.trim();
+    const label = siteSettings.adsense_label.trim();
+
+    if (client && !/^ca-pub-\d{16}$/.test(client)) {
+      setErrorMessage("Ad Client must use the format ca-pub- followed by 16 digits.");
+      return;
+    }
+    if (slot && !/^\d{1,20}$/.test(slot)) {
+      setErrorMessage("Ad Slot must contain digits only.");
+      return;
+    }
+    if (siteSettings.adsense_enabled && (!client || !slot)) {
+      setErrorMessage("Enter both an Ad Client and Ad Slot before enabling AdSense.");
+      return;
+    }
+    if (!label || label.length > 80) {
+      setErrorMessage("Ad Label must contain 1 to 80 characters.");
+      return;
+    }
+
+    const settingsToSave = {
+      adsense_enabled: siteSettings.adsense_enabled,
+      adsense_client: client,
+      adsense_slot: slot,
+      adsense_label: label,
+      adsense_position: siteSettings.adsense_position,
+      adsense_show_on: siteSettings.adsense_show_on,
+      adsense_status: siteSettings.adsense_status,
+      updated_at: new Date().toISOString(),
+      updated_by: user?.id ?? null,
+    };
+
+    void runAction("Google AdSense settings saved.", async () => {
+      const { data, error } = await supabase
+        .from("site_settings")
+        .update(settingsToSave)
+        .eq("id", true)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("Settings were not saved. Check the AdSense migration and admin access.");
+      window.dispatchEvent(new CustomEvent("market-eye-site-settings-updated", { detail: settingsToSave }));
+    });
+  };
 
   const removePrice = (price) => {
     if (!window.confirm(`Delete the ${price.item} price at ${price.market}? This cannot be undone.`)) return;
@@ -290,6 +346,42 @@ export default function AdminDashboard() {
         {siteSettings.intro_video_url && <div className="mt-4"><video src={siteSettings.intro_video_url} controls className="max-h-64 rounded-xl bg-black" /><button type="button" onClick={() => setSiteSettings((current) => ({ ...current, intro_video_url: "" }))} className="mt-2 text-sm font-bold text-red-700">Remove intro video</button></div>}
         {siteSettings.intro_image_urls.length > 0 && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{siteSettings.intro_image_urls.map((url, index) => <div key={url} className="relative"><img src={url} alt={`Intro slide ${index + 1}`} className="h-28 w-full rounded-xl object-cover" /><button type="button" onClick={() => setSiteSettings((current) => ({ ...current, intro_image_urls: current.intro_image_urls.filter((item) => item !== url) }))} aria-label={`Remove intro slide ${index + 1}`} className="absolute right-1 top-1 rounded-full bg-red-700 px-2 text-white">×</button></div>)}</div>}
         <button type="button" disabled={busy} onClick={() => void saveSettings()} className="mt-5 rounded-xl bg-gray-950 px-5 py-3 font-bold text-white disabled:opacity-50">Save intro settings</button>
+      </section>}
+
+      {tab === "google-adsense" && <section className={card}>
+        <h2 className="text-xl font-extrabold">Google AdSense - Daniel</h2>
+        <p className="mt-1 text-sm text-gray-600">Control the Google publisher, ad slot, pages, and placement. Ads show only when enabled and Active; Google must also approve the site and ad inventory.</p>
+        <form onSubmit={saveGoogleAdsSettings} className="mt-5 grid gap-4 md:grid-cols-2">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4">
+            <div><p className="font-bold">Enable Ads</p><p className="text-xs text-gray-500">OFF means no Google AdSense units or loader are added.</p></div>
+            <button type="button" aria-pressed={siteSettings.adsense_enabled} disabled={busy} onClick={() => setSiteSettings((current) => ({ ...current, adsense_enabled: !current.adsense_enabled }))} className={`min-w-20 rounded-full px-4 py-2 text-sm font-extrabold text-white ${siteSettings.adsense_enabled ? "bg-emerald-700" : "bg-gray-500"}`}>{siteSettings.adsense_enabled ? "ON" : "OFF"}</button>
+          </div>
+          <label className="text-sm font-semibold">Status
+            <select value={siteSettings.adsense_status} onChange={(event) => setSiteSettings((current) => ({ ...current, adsense_status: event.target.value }))} className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-3">
+              <option value="active">Active</option><option value="paused">Paused</option>
+            </select>
+          </label>
+          <label className="text-sm font-semibold">Ad Client (ca-pub-)
+            <input type="text" inputMode="text" autoComplete="off" value={siteSettings.adsense_client} onChange={(event) => setSiteSettings((current) => ({ ...current, adsense_client: event.target.value }))} placeholder="ca-pub-1435628486359925" className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3" />
+          </label>
+          <label className="text-sm font-semibold">Ad Slot
+            <input type="text" inputMode="numeric" autoComplete="off" value={siteSettings.adsense_slot} onChange={(event) => setSiteSettings((current) => ({ ...current, adsense_slot: event.target.value }))} placeholder="6180842374" className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3" />
+          </label>
+          <label className="text-sm font-semibold">Ad Label
+            <input type="text" maxLength={80} value={siteSettings.adsense_label} onChange={(event) => setSiteSettings((current) => ({ ...current, adsense_label: event.target.value }))} placeholder="Daniel" className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3" />
+          </label>
+          <label className="text-sm font-semibold">Position
+            <select value={siteSettings.adsense_position} onChange={(event) => setSiteSettings((current) => ({ ...current, adsense_position: event.target.value }))} className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-3">
+              <option value="top">Top (under header)</option><option value="middle">Middle (inside market list)</option><option value="bottom">Bottom (before footer)</option><option value="top-bottom">Top + Bottom</option>
+            </select>
+          </label>
+          <label className="text-sm font-semibold">Show On
+            <select value={siteSettings.adsense_show_on} onChange={(event) => setSiteSettings((current) => ({ ...current, adsense_show_on: event.target.value }))} className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-3">
+              <option value="home">Homepage only</option><option value="all">All public pages</option>
+            </select>
+          </label>
+          <button type="submit" disabled={busy} className="rounded-xl bg-gray-950 px-5 py-3 font-bold text-white disabled:opacity-50 md:col-span-2">Save Google AdSense settings</button>
+        </form>
       </section>}
 
       {tab === "ads" && <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">

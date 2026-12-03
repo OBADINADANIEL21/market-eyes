@@ -8,6 +8,13 @@ const defaults = {
   ads_enabled: true,
   brief_enabled: true,
   radio_enabled: true,
+  adsense_enabled: false,
+  adsense_client: "ca-pub-1435628486359925",
+  adsense_slot: "6180842374",
+  adsense_label: "Daniel",
+  adsense_position: "top",
+  adsense_show_on: "home",
+  adsense_status: "paused",
 };
 
 export function useSiteSettings() {
@@ -20,8 +27,12 @@ export function useSiteSettings() {
       return undefined;
     }
     let active = true;
+    const applyLocalSettings = (event) => {
+      if (event.detail) setSettings((current) => ({ ...current, ...event.detail }));
+    };
+    window.addEventListener("market-eye-site-settings-updated", applyLocalSettings);
     supabase.from("site_settings")
-      .select("intro_enabled,intro_video_url,intro_image_urls,ads_enabled,brief_enabled,radio_enabled")
+      .select("intro_enabled,intro_video_url,intro_image_urls,ads_enabled,brief_enabled,radio_enabled,adsense_enabled,adsense_client,adsense_slot,adsense_label,adsense_position,adsense_show_on,adsense_status")
       .eq("id", true)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -35,7 +46,10 @@ export function useSiteSettings() {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.removeEventListener("market-eye-site-settings-updated", applyLocalSettings);
+    };
   }, []);
 
   return { ...settings, loading };

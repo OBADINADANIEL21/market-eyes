@@ -1,13 +1,14 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { formatPrice } from "../data";
 import { useLivePrices } from "../hooks/useLivePrices";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../lib/supabase";
+import AdSenseUnit from "./AdSenseUnit";
 
 const markets = ["Mile 12 Market", "Oshodi", "Ibafo", "Arepo", "Magboro"];
 const inputClass = "w-full rounded-xl border-2 border-gray-200 bg-white px-4 py-3";
 
-export default function Markets() {
+export default function Markets({ googleAd }) {
   const { prices, loading, loadingMore, hasMore, loadMore, rates } = useLivePrices();
   const { user } = useAuth();
   const [market, setMarket] = useState("");
@@ -18,14 +19,6 @@ export default function Markets() {
   const [transport, setTransport] = useState({ item: "", location: "", market: "", fare: "" });
 
   const filtered = useMemo(() => prices.filter((price) => !market || price.market.toLowerCase().includes(market.toLowerCase())), [prices, market]);
-  const itemPrices = useMemo(() => {
-    const groups = new Map();
-    filtered.forEach((entry) => {
-      const current = groups.get(entry.item) ?? [];
-      groups.set(entry.item, [...current, entry]);
-    });
-    return [...groups.entries()];
-  }, [filtered]);
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const printListings = filtered.filter((entry) =>
@@ -94,13 +87,16 @@ export default function Markets() {
 
       {loading && <p role="status" className="mb-4 text-gray-500">Loading market prices…</p>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {itemPrices.map(([item, entries]) => entries.map((entry) => (
-          <article key={entry.id} className="rounded-2xl bg-white p-5 shadow">
-            <h2 className="font-bold">{item}</h2><p className="text-sm text-gray-500">{entry.market} · {entry.city}</p>
-            <p className="mt-2 text-xl font-extrabold text-brand">{formatPrice(entry.price, entry.currency)}</p>
-            <p className="text-xs text-amber-800">{entry.priceSource === "supabase" ? "Community listing · confirm before purchase" : "Estimate · not a verified market quote"}</p>
-          </article>
-        )))}
+        {filtered.map((entry, index) => (
+          <Fragment key={entry.id}>
+            <article className="rounded-2xl bg-white p-5 shadow">
+              <h2 className="font-bold">{entry.item}</h2><p className="text-sm text-gray-500">{entry.market} · {entry.city}</p>
+              <p className="mt-2 text-xl font-extrabold text-brand">{formatPrice(entry.price, entry.currency)}</p>
+              <p className="text-xs text-amber-800">{entry.priceSource === "supabase" ? "Community listing · confirm before purchase" : "Estimate · not a verified market quote"}</p>
+            </article>
+            {googleAd && index === Math.min(2, filtered.length - 1) && <AdSenseUnit ad={googleAd} className="md:col-span-2 lg:col-span-3" />}
+          </Fragment>
+        ))}
       </div>
       {hasMore && <button disabled={loadingMore} onClick={() => void loadMore()} className="my-5 rounded-xl border px-5 py-3 font-bold">{loadingMore ? "Loading…" : "Load more prices"}</button>}
       {!filtered.length && !loading && <p className="rounded-xl bg-white p-5 text-gray-600">No matching price listings yet.</p>}

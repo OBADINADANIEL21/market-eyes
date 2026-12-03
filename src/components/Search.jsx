@@ -6,11 +6,12 @@ import PriceCard from "./PriceCard";
 import EmptyState from "./EmptyState";
 import { usePublicAd, useSiteSettings } from "../hooks/useSiteSettings";
 import AdBanner from "./AdBanner";
+import AdSenseUnit from "./AdSenseUnit";
 
 const selectCls =
   "w-full border-2 border-gray-200 rounded-xl px-4 py-3 focus:border-brand focus:outline-none font-medium bg-white";
 
-export default function Search({ goTo, searchQuery = "", onSearchChange = () => {} }) {
+export default function Search({ goTo, searchQuery = "", onSearchChange = () => {}, googleAd }) {
   const { t, mama, lang } = useSettings();
   const { prices, rates, loading, loadingMore, hasMore, loadMore, lastUpdated, now, dataSource, dataError } = useLivePrices();
   const priceAd = usePublicAd("price");
@@ -254,6 +255,7 @@ export default function Search({ goTo, searchQuery = "", onSearchChange = () => 
                   prices={prices}
                 />
               </div>
+              {googleAd && i === Math.min(2, filtered.length - 1) && <AdSenseUnit ad={googleAd} className="md:col-span-2 lg:col-span-3" />}
               {(i + 1) % 6 === 0 && <AdBanner ad={priceAd} enabled={siteSettings.ads_enabled} className="md:col-span-2 lg:col-span-3" />}
             </Fragment>
           );

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useSettings } from "../context/SettingsContext";
 import { useLivePrices } from "../hooks/useLivePrices";
 import { getItemEmoji } from "../data";
@@ -6,6 +7,7 @@ import Leaderboard from "./Leaderboard";
 import ReporterLive from "./ReporterLive";
 import { usePublicAd, useSiteSettings } from "../hooks/useSiteSettings";
 import AdBanner from "./AdBanner";
+import AdSenseUnit from "./AdSenseUnit";
 
 // Steps for comparing community-submitted prices.
 const steps = [
@@ -23,7 +25,7 @@ const categories = [
   { name: "Cooking oil", item: "Cooking oil" },
 ];
 
-export default function Home({ goTo }) {
+export default function Home({ goTo, googleAd }) {
   const { t, mama, lang } = useSettings();
   const { prices, rates, loading, lastUpdated, now, dataSource, dataError } = useLivePrices();
   const homeAd = usePublicAd("home");
@@ -136,9 +138,12 @@ export default function Home({ goTo }) {
         </div>
         {featured.length > 0 ? <div className={`grid gap-4 ${mama ? "grid-cols-1" : "sm:grid-cols-2 xl:grid-cols-3"}`}>
           {featured.map((entry, index) => (
-            <div key={entry.id} className="card-enter" style={{ animationDelay: `${index * 80}ms` }}>
-              <PriceCard entry={entry} showChart={false} loading={loading} lastUpdated={lastUpdated} now={now} rates={rates} goTo={goTo} />
-            </div>
+            <Fragment key={entry.id}>
+              <div className="card-enter" style={{ animationDelay: `${index * 80}ms` }}>
+                <PriceCard entry={entry} showChart={false} loading={loading} lastUpdated={lastUpdated} now={now} rates={rates} goTo={goTo} />
+              </div>
+              {googleAd && index === Math.min(2, featured.length - 1) && <AdSenseUnit ad={googleAd} className="sm:col-span-2 xl:col-span-3" />}
+            </Fragment>
           ))}
         </div> : loading ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((item) => <div key={item} className="h-52 animate-pulse rounded-2xl bg-gray-100" />)}</div> : <p className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-gray-600">No approved price listings yet. Check back later or report a local price.</p>}
       </section>

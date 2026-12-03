@@ -8,6 +8,7 @@ import { syncOfflineQueue } from "./lib/offlineQueue";
 import { useSiteSettings } from "./hooks/useSiteSettings";
 import IntroScreen from "./components/IntroScreen";
 import TimedPopupAd from "./components/TimedPopupAd";
+import AdSenseUnit from "./components/AdSenseUnit";
 
 const Home = lazy(() => import("./components/Home"));
 const Search = lazy(() => import("./components/Search"));
@@ -245,6 +246,47 @@ function Shell() {
   const CurrentPage = pages[page]?.component ?? Home;
   const denied = page === "seller" && profile?.role !== "seller";
   const adminOnly = ["pending", "admin"].includes(page) && profile?.role !== "admin";
+  const isPublicPage = !pages[page]?.protected && page !== "auth" && profile?.role !== "admin";
+  const hasValidAdsenseConfig =
+    !loading &&
+    introChecked &&
+    !introVisible &&
+    siteSettings.ads_enabled &&
+    siteSettings.adsense_enabled &&
+    siteSettings.adsense_status === "active" &&
+    /^ca-pub-\d{16}$/.test(siteSettings.adsense_client ?? "") &&
+    /^\d{1,20}$/.test(siteSettings.adsense_slot ?? "") &&
+    (siteSettings.adsense_show_on === "all" || page === "home");
+  const googleAd = isPublicPage && hasValidAdsenseConfig
+    ? {
+        client: siteSettings.adsense_client,
+        slot: siteSettings.adsense_slot,
+        label: siteSettings.adsense_label,
+        position: siteSettings.adsense_position,
+      }
+    : null;
+
+  useEffect(() => {
+    if (!googleAd) return undefined;
+    const scriptId = "market-eye-google-adsense";
+    const existingScript = document.getElementById(scriptId);
+    if (existingScript) {
+      if (existingScript.dataset.client !== googleAd.client) {
+        console.error("Google AdSense client changed; reload the page to use the updated publisher ID.");
+      }
+      return undefined;
+    }
+
+    const script = document.createElement("script");
+    script.id = scriptId;
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.dataset.client = googleAd.client;
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(googleAd.client)}`;
+    script.onerror = () => console.error("Could not load Google AdSense script.");
+    document.head.appendChild(script);
+    return undefined;
+  }, [googleAd?.client]);
   const visiblePages = useMemo(() => Object.fromEntries(
     Object.entries(pages).filter(([key]) =>
       ["home", "markets", "search", "compare", "report"].includes(key) ||
@@ -265,6 +307,7 @@ function Shell() {
         searchValue={globalSearchQuery}
         onSearchChange={updateSearchQuery}
       />}
+      {googleAd && ["top", "top-bottom"].includes(googleAd.position) && <div className="mx-auto w-full max-w-7xl px-4 pt-3"><AdSenseUnit ad={googleAd} /></div>}
       {!online && <div role="status" className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">You are OFFLINE — showing last saved prices and chats. New items will sync when you reconnect.</div>}
       {online && slowNetwork && <div role="status" className="bg-amber-50 px-4 py-2 text-center text-sm font-semibold text-amber-900">Slow network — text-only mode; video calls are unavailable.</div>}
       {toast && <div role="status" className="fixed right-4 top-20 z-[70] rounded-xl bg-emerald-800 px-4 py-3 text-white shadow-lg">{toast}</div>}
@@ -287,6 +330,7 @@ function Shell() {
                 authMode={route.authMode}
                 searchQuery={globalSearchQuery}
                 onSearchChange={updateSearchQuery}
+                googleAd={googleAd?.position === "middle" ? googleAd : null}
               />
             </Suspense>
           </PageErrorBoundary>
@@ -316,6 +360,7 @@ function Shell() {
           </button>
         ))}
       </nav>}
+      {googleAd && ["bottom", "top-bottom"].includes(googleAd.position) && <div className="mx-auto w-full max-w-7xl px-4 pt-4"><AdSenseUnit ad={googleAd} /></div>}
       <Footer />
       {introChecked && introVisible && <IntroScreen settings={siteSettings} onClose={closeIntro} />}
       {introChecked && !introVisible && <TimedPopupAd settings={siteSettings} />}
