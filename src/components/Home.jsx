@@ -46,53 +46,43 @@ export default function Home({ goTo, googleAd }) {
   const searchFor = (item) => goTo("search", { query: item });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-5 md:py-8">
+    <div className="mx-auto max-w-6xl px-4 py-5 pb-24 sm:px-6 md:py-8 md:pb-10">
       <AdBanner ad={homeAd} enabled={siteSettings.ads_enabled} className="mb-4" />
-      <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
-        <aside className="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:block">
-          <h2 className="mb-3 text-sm font-extrabold uppercase tracking-wide text-gray-500">Browse popular items</h2>
-          <ul className="divide-y divide-gray-100">
-            {categories.map(({ name, item }) => (
-              <li key={name}>
-                <button type="button" onClick={() => searchFor(item)} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm font-semibold text-gray-700 hover:bg-brand-soft hover:text-brand">
-                  <span className="text-lg" aria-hidden="true">{getItemEmoji(item)}</span>{name}<span className="ml-auto text-gray-400" aria-hidden="true">›</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <button type="button" onClick={() => goTo("search")} className="mt-3 w-full rounded-xl bg-gray-50 px-3 py-2 text-left text-sm font-bold text-brand hover:bg-brand-soft">Browse all listings →</button>
-        </aside>
-
-        <section className="relative isolate flex min-h-[300px] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-brand to-brand-dark p-6 text-white shadow-sm sm:p-9 md:min-h-[350px] md:p-12">
-          <div className="pointer-events-none absolute -right-10 -top-14 -z-10 h-64 w-64 rounded-full border-[36px] border-white/10" />
-          <div className="pointer-events-none absolute bottom-[-90px] right-28 -z-10 h-52 w-52 rounded-full bg-white/5" />
-          <div className="max-w-2xl">
-            {!mama && <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-wide text-emerald-50">{t("hero.badge")}</span>}
-            <h1 className="mt-4 whitespace-pre-line text-3xl font-extrabold leading-tight sm:text-4xl md:text-5xl">{t("hero.title")}</h1>
-            {!mama && <p className="mt-3 max-w-xl text-sm leading-6 text-emerald-50 sm:text-base">{t("hero.subtitle")}</p>}
-            <button type="button" onClick={() => goTo("search")} className="mt-6 rounded-xl bg-white px-5 py-3 font-extrabold text-brand shadow-sm transition hover:bg-emerald-50">
-              {lang === "pn" ? "Find Cheap Market" : t("hero.cta")}
-            </button>
-          </div>
-          {!mama && <div className="mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-white/20 pt-5">
-            {[[marketCount, t("stats.markets")], [prices.length, t("stats.prices")], [countryCount, t("stats.countries")]].map(([value, label]) => (
-              <div key={label}><div className="text-2xl font-extrabold">{value}</div><div className="text-xs text-emerald-100 sm:text-sm">{label}</div></div>
-            ))}
-          </div>}
-        </section>
-      </div>
-
-      <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden" aria-label="Popular price searches">
-        {categories.map(({ name, item }) => (
-          <button key={name} type="button" onClick={() => searchFor(item)} className="flex shrink-0 items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm">
-            <span aria-hidden="true">{getItemEmoji(item)}</span>{name}
+      <section className="relative isolate flex min-h-[300px] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 to-emerald-900 p-6 text-white shadow-sm sm:p-9 md:min-h-[350px] md:p-12">
+        <div className="pointer-events-none absolute -right-10 -top-14 -z-10 h-64 w-64 rounded-full border-[36px] border-white/10" />
+        <div className="pointer-events-none absolute bottom-[-90px] right-28 -z-10 h-52 w-52 rounded-full bg-white/5" />
+        <div className="max-w-2xl">
+          {!mama && <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-wide text-emerald-50">🇳🇬 Nigerian market price listings</span>}
+          <h1 className="mt-4 whitespace-pre-line text-3xl font-extrabold leading-tight sm:text-4xl md:text-5xl">{t("hero.title")}</h1>
+          {!mama && <p className="mt-3 max-w-xl text-sm leading-6 text-emerald-50 sm:text-base">{t("hero.subtitle")}</p>}
+          <button type="button" onClick={() => goTo("search")} className="mt-6 rounded-xl bg-white px-5 py-3 font-extrabold text-emerald-800 shadow-sm transition hover:bg-emerald-50">
+            {lang === "pn" ? "Find Cheap Market" : "Explore Prices →"}
           </button>
-        ))}
-      </div>
+        </div>
+        {!mama && <div className="mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-white/20 pt-5">
+          {[[marketCount, "Markets Listed"], [prices.length, "Price Listings"], [countryCount, "Country"]].map(([value, label]) => (
+            <div key={label}><div className="text-2xl font-extrabold">{value}</div><div className="text-xs text-emerald-100 sm:text-sm">{label}</div></div>
+          ))}
+        </div>}
+      </section>
+
+      <section className="mt-6" aria-labelledby="popular-items-heading">
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <h2 id="popular-items-heading" className="text-lg font-extrabold text-slate-900">Browse popular items</h2>
+          <button type="button" onClick={() => goTo("search")} className="shrink-0 text-sm font-bold text-emerald-700 hover:text-emerald-900">Browse all listings →</button>
+        </div>
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-6 lg:overflow-visible">
+          {categories.map(({ name, item }) => (
+            <button key={name} type="button" onClick={() => searchFor(item)} className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 lg:min-w-0">
+              <span className="text-lg" aria-hidden="true">{getItemEmoji(item)}</span>{name}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="my-6 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="market-tools-heading">
         <h2 id="market-tools-heading" className="mb-3 text-lg font-extrabold text-gray-900">Market tools</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             ["markets", "🛍️", "Browse markets", "See available local listings"],
             ["compare", "⚖️", "Compare prices", "Compare by city and market"],
@@ -118,7 +108,10 @@ export default function Home({ goTo, googleAd }) {
         </div>
       </section>
 
-      <ReporterLive prices={prices} now={now} />
+      <section className="my-8 grid grid-cols-1 gap-6 lg:grid-cols-2" aria-label="Cheapest markets and live reporters">
+        <Leaderboard prices={prices} dataSource={dataSource} />
+        <ReporterLive prices={prices} now={now} />
+      </section>
 
       {dataSource !== "supabase" && !loading && (
         <div className="my-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
@@ -163,8 +156,6 @@ export default function Home({ goTo, googleAd }) {
           ))}
         </div>
       </section>
-
-      <Leaderboard prices={prices} dataSource={dataSource} />
 
     </div>
   );

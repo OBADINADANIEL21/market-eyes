@@ -3,6 +3,8 @@ import { supabase } from "../lib/supabase";
 import { readLocalCache, writeLocalCache } from "../lib/localCache";
 
 const AuthContext = createContext(null);
+const PROFILE_COLUMNS = "id,name,display_name,bio,phone,avatar_url,show_intro_on_start,store_name,whatsapp_number,show_whatsapp,group_link,role,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen";
+const LEGACY_PROFILE_COLUMNS = "id,name,phone,avatar_url,show_intro_on_start,store_name,whatsapp_number,show_whatsapp,group_link,role,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen";
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
@@ -17,10 +19,29 @@ export function AuthProvider({ children }) {
 
     const { data, error } = await supabase
       .from("profiles")
-      .select("id,name,phone,avatar_url,show_intro_on_start,store_name,whatsapp_number,show_whatsapp,group_link,role,market,data_saver,auto_download_vn,sync_only_wifi,notify_message,notify_call,notify_brief,notify_sound,notify_vibrate,do_not_disturb,timezone,push_player_id,last_seen")
+      .select(PROFILE_COLUMNS)
       .eq("id", user.id)
       .maybeSingle();
     if (error) {
+      if (error.code === "42703" && /display_name|bio/.test(error.message)) {
+        console.warn("Apply the profile display fields migration to enable display names and bios.");
+        const legacyResult = await supabase
+          .from("profiles")
+          .select(LEGACY_PROFILE_COLUMNS)
+          .eq("id", user.id)
+          .maybeSingle();
+        if (legacyResult.error) {
+          console.error("Could not load profile:", legacyResult.error);
+          setProfile(readLocalCache(`market-eye-profile-${user.id}`));
+          return;
+        }
+        const legacyProfile = legacyResult.data
+          ? { ...legacyResult.data, display_name: legacyResult.data.name ?? "", bio: "" }
+          : null;
+        setProfile(legacyProfile);
+        if (legacyProfile) writeLocalCache(`market-eye-profile-${user.id}`, legacyProfile);
+        return;
+      }
       console.error("Could not load profile:", error);
       setProfile(readLocalCache(`market-eye-profile-${user.id}`));
       return;

@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { SettingsProvider, useSettings } from "./context/SettingsContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
@@ -287,31 +287,19 @@ function Shell() {
     document.head.appendChild(script);
     return undefined;
   }, [googleAd?.client]);
-  const visiblePages = useMemo(() => Object.fromEntries(
-    Object.entries(pages).filter(([key]) =>
-      ["home", "markets", "search", "compare", "report"].includes(key) ||
-      (key === "auth" && !user) ||
-      (key === "seller" && profile?.role === "seller") ||
-      (key === "pending" && profile?.role === "admin") ||
-      (key === "admin" && profile?.role === "admin") ||
-      (["messages", "profile", "pending-sync"].includes(key) && Boolean(user))
-    )
-  ), [user, profile]);
-
   return (
-    <div className={`min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col ${mama ? "mama-mode" : ""}`}>
+    <div className={`min-h-screen bg-slate-50 font-sans text-slate-900 ${mama ? "mama-mode" : ""}`}>
       {!loading && <Navbar
-        pages={visiblePages}
         page={page}
         setPage={navigate}
         searchValue={globalSearchQuery}
         onSearchChange={updateSearchQuery}
       />}
-      {googleAd && ["top", "top-bottom"].includes(googleAd.position) && <div className="mx-auto w-full max-w-7xl px-4 pt-3"><AdSenseUnit ad={googleAd} /></div>}
+      {googleAd && ["top", "top-bottom"].includes(googleAd.position) && <div className="mx-auto w-full max-w-7xl px-4 pt-3 md:ml-64 md:max-w-[calc(100%-16rem)]"><AdSenseUnit ad={googleAd} /></div>}
       {!online && <div role="status" className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">You are OFFLINE — showing last saved prices and chats. New items will sync when you reconnect.</div>}
       {online && slowNetwork && <div role="status" className="bg-amber-50 px-4 py-2 text-center text-sm font-semibold text-amber-900">Slow network — text-only mode; video calls are unavailable.</div>}
       {toast && <div role="status" className="fixed right-4 top-20 z-[70] rounded-xl bg-emerald-800 px-4 py-3 text-white shadow-lg">{toast}</div>}
-      <main key={`${page}-${route.chatId ?? ""}`} className="page-enter flex-1 pb-20 md:pb-0">
+      <main key={`${page}-${route.chatId ?? ""}`} className="page-enter min-h-[calc(100vh-4rem)] pb-24 md:ml-64 md:pb-10">
         {loading && pages[page]?.protected ? (
           <div className="p-10 text-center" role="status">Loading your account…</div>
         ) : !user && pages[page]?.protected ? null : denied || adminOnly ? (
@@ -336,32 +324,28 @@ function Shell() {
           </PageErrorBoundary>
         )}
       </main>
-      {page !== "chat" && <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-gray-200 bg-white/95 p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur md:hidden" aria-label="Bottom navigation">
+      {page !== "chat" && <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white/95 p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur md:hidden" aria-label="Bottom navigation">
         {[
           ["home", "Home", "🏠"],
           ["markets", "Markets", "🛍️"],
           ["compare", "Compare", "⚖️"],
           ["report", "Report", "📝"],
-          [user ? "profile" : "auth", user ? "Profile" : "Log in", user ? "👤" : "🔐"],
+          ["messages", "Messages", "💬"],
         ].map(([key, label, icon]) => (
           <button
             key={key}
             type="button"
             onClick={() => navigate(key)}
-            aria-current={page === key ? "page" : undefined}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold ${page === key ? "bg-brand-soft text-brand" : "text-gray-500"}`}
+            aria-current={page === key || (key === "messages" && page === "chat") ? "page" : undefined}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold ${page === key || (key === "messages" && page === "chat") ? "bg-emerald-100 text-emerald-800" : "text-slate-500"}`}
           >
-            {key === "profile" && profile?.avatar_url
-              ? <img src={profile.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover" />
-              : key === "profile"
-                ? <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-soft text-xs font-extrabold text-brand" aria-hidden="true">{profile?.name?.trim()?.[0]?.toUpperCase() || profile?.phone?.trim()?.[0] || user?.email?.[0]?.toUpperCase() || "M"}</span>
-                : <span className="text-lg" aria-hidden="true">{icon}</span>}
+            <span className="text-lg" aria-hidden="true">{icon}</span>
             <span>{label}</span>
           </button>
         ))}
       </nav>}
-      {googleAd && ["bottom", "top-bottom"].includes(googleAd.position) && <div className="mx-auto w-full max-w-7xl px-4 pt-4"><AdSenseUnit ad={googleAd} /></div>}
-      <Footer />
+      {googleAd && ["bottom", "top-bottom"].includes(googleAd.position) && <div className="mx-auto w-full max-w-7xl px-4 pb-20 pt-4 md:ml-64 md:max-w-[calc(100%-16rem)] md:pb-0"><AdSenseUnit ad={googleAd} /></div>}
+      <div className="md:ml-64"><Footer /></div>
       {introChecked && introVisible && <IntroScreen settings={siteSettings} onClose={closeIntro} />}
       {introChecked && !introVisible && <TimedPopupAd settings={siteSettings} />}
     </div>

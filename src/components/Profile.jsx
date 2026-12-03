@@ -68,26 +68,34 @@ export default function Profile({ goTo, section = "profile" }) {
   const [storeBusy, setStoreBusy] = useState(false);
   const [editingStore, setEditingStore] = useState(false);
   const [storeForm, setStoreForm] = useState({ store_name: "", whatsapp_number: "", show_whatsapp: true, group_link: "" });
-  const [profileName, setProfileName] = useState("");
+  const [profileForm, setProfileForm] = useState({ name: "", display_name: "", phone: "", market: "", bio: "" });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState("");
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
 
   useEffect(() => {
     if (profile) setSettings((current) => ({ ...current, ...profile }));
   }, [profile]);
   useEffect(() => {
-    setProfileName(profile?.name ?? "");
-  }, [profile?.name]);
+    setProfileForm({
+      name: profile?.name ?? "",
+      display_name: profile?.display_name || profile?.name || "",
+      phone: profile?.phone ?? "",
+      market: profile?.market ?? "",
+      bio: profile?.bio ?? "",
+    });
+    setAvatarRemoved(false);
+  }, [profile]);
   useEffect(() => {
     if (!avatarFile) {
-      setAvatarPreview(profile?.avatar_url ?? "");
+      setAvatarPreview(avatarRemoved ? "" : profile?.avatar_url ?? "");
       return undefined;
     }
     const objectUrl = URL.createObjectURL(avatarFile);
     setAvatarPreview(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
-  }, [avatarFile, profile?.avatar_url]);
+  }, [avatarFile, avatarRemoved, profile?.avatar_url]);
   useEffect(() => {
     if (profile) setStoreForm({
       store_name: profile.store_name ?? "",
@@ -125,7 +133,7 @@ export default function Profile({ goTo, section = "profile" }) {
 
   const saveProfile = async (event) => {
     event.preventDefault();
-    const name = profileName.trim();
+    const name = profileForm.name.trim();
     if (!name) {
       setNotice("Enter your name.");
       setNoticeType("error");
@@ -139,7 +147,7 @@ export default function Profile({ goTo, section = "profile" }) {
     setProfileBusy(true);
     setNotice("");
     try {
-      let avatarUrl = profile?.avatar_url ?? null;
+      let avatarUrl = avatarRemoved ? null : profile?.avatar_url ?? null;
       if (avatarFile) {
         if (!["image/jpeg", "image/png", "image/webp"].includes(avatarFile.type)) {
           throw new Error("Choose a JPG, PNG or WebP profile photo.");
@@ -147,10 +155,18 @@ export default function Profile({ goTo, section = "profile" }) {
         const extension = avatarFile.type === "image/png" ? "png" : avatarFile.type === "image/webp" ? "webp" : "jpg";
         avatarUrl = await uploadImage(avatarFile, "profile-media", `${user.id}/avatar-${crypto.randomUUID()}.${extension}`);
       }
-      const { error } = await supabase.from("profiles").update({ name, avatar_url: avatarUrl }).eq("id", user.id);
+      const { error } = await supabase.from("profiles").update({
+        name,
+        display_name: profileForm.display_name.trim(),
+        phone: profileForm.phone.trim(),
+        market: profileForm.market.trim(),
+        bio: profileForm.bio.trim(),
+        avatar_url: avatarUrl,
+      }).eq("id", user.id);
       if (error) throw error;
       await refreshProfile();
       setAvatarFile(null);
+      setAvatarRemoved(false);
       setNotice("Profile saved.");
       setNoticeType("success");
     } catch (error) {
@@ -265,129 +281,147 @@ export default function Profile({ goTo, section = "profile" }) {
     ["do_not_disturb", "Do Not Disturb (10pm–6am)"],
   ];
 
-  const navItems = [
-    ["profile", "Profile", "👤"],
-    ["settings", "Settings", "⚙️"],
-  ];
+  const profileChanged = Boolean(
+    profileForm.name !== (profile?.name ?? "") ||
+    profileForm.display_name !== (profile?.display_name || profile?.name || "") ||
+    profileForm.phone !== (profile?.phone ?? "") ||
+    profileForm.market !== (profile?.market ?? "") ||
+    profileForm.bio !== (profile?.bio ?? "") ||
+    avatarFile ||
+    avatarRemoved
+  );
+  const discardProfileChanges = () => {
+    setProfileForm({
+      name: profile?.name ?? "",
+      display_name: profile?.display_name || profile?.name || "",
+      phone: profile?.phone ?? "",
+      market: profile?.market ?? "",
+      bio: profile?.bio ?? "",
+    });
+    setAvatarFile(null);
+    setAvatarRemoved(false);
+  };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 md:py-8">
+    <div className="mx-auto max-w-6xl px-4 py-6 pb-32 sm:px-6 md:py-8">
       <header className="mb-5">
-        <p className="text-xs font-bold uppercase tracking-wider text-brand">MARKET EYE · ACCOUNT</p>
-        <h1 className="mt-1 text-2xl font-extrabold text-gray-900 sm:text-3xl">{section === "settings" ? "Settings" : "Profile"}</h1>
+        <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">MARKET EYE · ACCOUNT</p>
+        <h1 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">Profile &amp; Settings</h1>
       </header>
-      <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
-        <aside className="h-fit overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-gray-100 p-4">
-            {profile?.avatar_url
-              ? <img src={profile.avatar_url} alt="" className="h-12 w-12 rounded-full object-cover" />
-              : <div className="grid h-12 w-12 place-items-center rounded-full bg-brand-soft text-xl" aria-hidden="true">👤</div>}
-            <div className="min-w-0">
-              <p className="truncate font-bold text-gray-900">{profile?.name || user?.email}</p>
-              <p className="text-sm capitalize text-gray-500">{profile?.role || "Buyer"}</p>
-            </div>
+      {notice && <p role={noticeType === "error" ? "alert" : "status"} className={`mb-4 rounded-xl p-3 text-sm ${noticeType === "error" ? "bg-red-50 text-red-900" : "bg-emerald-50 text-emerald-900"}`}>{notice}</p>}
+
+      <div className="space-y-5">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="mb-5">
+            <h2 className="text-lg font-extrabold">Your profile</h2>
+            <p className="mt-1 text-sm text-slate-500">Update how your account appears to other MARKET EYE users.</p>
           </div>
-          <nav className="grid grid-cols-2 p-2 lg:grid-cols-1" aria-label="Account navigation">
-            {navItems.map(([key, label, icon]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => goTo(key)}
-                aria-current={section === key ? "page" : undefined}
-                className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold ${section === key ? "bg-brand-soft text-brand" : "text-gray-600 hover:bg-gray-50 hover:text-brand"}`}
-              >
-                <span aria-hidden="true">{icon}</span>{label}
-              </button>
-            ))}
-          </nav>
-        </aside>
-
-        <main className="min-w-0">
-          {notice && <p role={noticeType === "error" ? "alert" : "status"} className={`mb-4 rounded-xl p-3 text-sm ${noticeType === "error" ? "bg-red-50 text-red-900" : "bg-emerald-50 text-emerald-900"}`}>{notice}</p>}
-
-          {section === "settings" ? (
-            <div className="space-y-5">
-              <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-                <h2 className="text-lg font-extrabold">Profile display</h2>
-                <p className="mt-1 text-sm text-gray-500">Choose whether the MARKET EYE intro appears when you open the app.</p>
-                <div className="mt-3 divide-y">
-                  {toggles.slice(0, 1).map(([name, label]) => (
-                    <label key={name} className="flex min-h-14 items-center justify-between gap-4 py-3">
-                      <span className="text-sm font-medium">{label}</span>
-                      <input type="checkbox" name={name} checked={Boolean(settings[name])} onChange={saveSettings} className="h-5 w-5 accent-emerald-700" />
-                    </label>
-                  ))}
+          <form id="profile-details-form" onSubmit={saveProfile}>
+            <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-center sm:text-left">
+              <div className="flex shrink-0 flex-col items-center gap-2">
+                {avatarPreview
+                  ? <img src={avatarPreview} alt="Profile preview" className="h-20 w-20 rounded-full border-2 border-slate-100 object-cover" />
+                  : <div className="grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-3xl" aria-label="No profile photo">👤</div>}
+                <div className="flex flex-wrap justify-center gap-2">
+                  <label htmlFor="profile-avatar-file" className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-50">Upload New Photo</label>
+                  <input id="profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { setAvatarFile(event.target.files?.[0] ?? null); setAvatarRemoved(false); }} />
+                  <button type="button" onClick={() => { setAvatarFile(null); setAvatarRemoved(true); }} disabled={!avatarPreview && !avatarFile} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 disabled:opacity-40">Remove</button>
                 </div>
-              </section>
-
-              {profile?.role === "seller" && <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-extrabold">Store details</h2>
-                    <p className="mt-1 text-sm text-gray-500">{profile.store_name || "Your store"} · WhatsApp {profile.whatsapp_number || "not set"}</p>
-                    <p className="mt-1 text-xs text-gray-500">These details appear with your approved price listings.</p>
-                  </div>
-                  <button type="button" onClick={() => setEditingStore((current) => !current)} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold hover:border-brand hover:text-brand">{editingStore ? "Cancel" : "Edit Store"}</button>
-                </div>
-                {editingStore && <form onSubmit={saveStore} className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <label className="text-sm font-semibold">Store name<input required value={storeForm.store_name} onChange={(event) => setStoreForm((current) => ({ ...current, store_name: event.target.value }))} className="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-3" placeholder="e.g. Mama Nkechi Stores" /></label>
-                  <label className="text-sm font-semibold">WhatsApp number<input required type="tel" value={storeForm.whatsapp_number} onChange={(event) => setStoreForm((current) => ({ ...current, whatsapp_number: event.target.value }))} className="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-3" placeholder="+234 801 234 5678" /></label>
-                  <label className="text-sm font-semibold sm:col-span-2">WhatsApp group link (optional)<input type="url" value={storeForm.group_link} onChange={(event) => setStoreForm((current) => ({ ...current, group_link: event.target.value }))} className="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-3" placeholder="https://chat.whatsapp.com/..." /></label>
-                  <label className="flex items-center gap-3 text-sm font-semibold sm:col-span-2"><input type="checkbox" checked={storeForm.show_whatsapp} onChange={(event) => setStoreForm((current) => ({ ...current, show_whatsapp: event.target.checked }))} className="h-5 w-5 accent-emerald-700" />Show my WhatsApp contact on my price listings</label>
-                  <button disabled={storeBusy} className="rounded-xl bg-brand px-5 py-3 font-bold text-white disabled:opacity-60 sm:col-span-2">{storeBusy ? "Saving…" : "Save store details"}</button>
-                </form>}
-              </section>}
-
-              <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-                <h2 className="text-lg font-extrabold">Privacy, notifications and data</h2>
-                <div className="mt-2 divide-y">{toggles.slice(1).map(([name, label]) => <label key={name} className="flex min-h-14 items-center justify-between gap-4 py-3"><span className="text-sm font-medium">{label}</span><input type="checkbox" name={name} checked={Boolean(settings[name])} onChange={saveSettings} className="h-5 w-5 accent-emerald-700" /></label>)}</div>
-                <p className="my-3 text-sm text-gray-500">Profile photos are compressed before upload. Voice recording and network quality depend on your browser and device.</p>
-                <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-4">
-                  <div className="w-full">
-                    <p className="mb-2 text-sm text-gray-600">Allow MARKET EYE to send message, call and daily price brief alerts.</p>
-                    <button type="button" onClick={() => void enableNotifications()} disabled={pushLoading} className="rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white">{pushLoading ? "Enabling…" : "Enable push notifications"}</button>
-                  </div>
-                  <button type="button" onClick={clearCache} className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold">Clear cached prices</button>
-                  <button type="button" onClick={() => goTo("pending-sync")} className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold">Pending sync ({queueLength})</button>
-                </div>
-              </section>
-
-              <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-                <h2 className="text-lg font-extrabold">Data usage</h2>
-                <p className="mt-2 text-sm text-gray-600">Usage is estimated by your browser; MARKET EYE does not receive a precise network-byte counter.</p>
-                <div className="mt-3 h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full w-1/4 rounded-full bg-brand" /></div>
-                <p className="mt-2 text-xs text-gray-500">Price cache: {localStorage.getItem("market-eye-price-cache") ? "available" : "empty"} · Pending offline items: {queueLength}</p>
-              </section>
+              </div>
+              <p className="text-sm text-slate-500">{profile?.role === "admin" ? "Administrator account" : `${profile?.role || "Buyer"} account`}{profile?.market ? ` · ${profile.market}` : ""}</p>
             </div>
-          ) : (
-            <div className="space-y-5">
-              <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-                <div className="mb-5">
-                  <h2 className="text-lg font-extrabold">Profile details</h2>
-                  <p className="mt-1 text-sm text-gray-500">Add your name and a clear photo so people can recognize your account.</p>
-                </div>
-                <form onSubmit={saveProfile} className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                  <div className="flex shrink-0 flex-col items-center gap-2">
-                    {avatarPreview
-                      ? <img src={avatarPreview} alt="Profile preview" className="h-28 w-28 rounded-full border-4 border-white object-cover shadow" />
-                      : <div className="grid h-28 w-28 place-items-center rounded-full bg-brand-soft text-4xl" aria-label="No profile photo">👤</div>}
-                    <label htmlFor="profile-avatar-file" className="cursor-pointer rounded-lg px-3 py-2 text-sm font-bold text-brand hover:bg-brand-soft">Change photo</label>
-                    <input id="profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)} />
-                    {avatarFile && <span className="max-w-40 truncate text-xs text-gray-500">{avatarFile.name}</span>}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="profile-display-name" className="text-sm font-semibold text-gray-700">Name</label>
-                    <input id="profile-display-name" value={profileName} onChange={(event) => setProfileName(event.target.value)} required maxLength={80} className="mt-1 w-full rounded-xl border-2 border-gray-200 px-4 py-3 focus:border-brand focus:outline-none" />
-                    <p className="mt-3 text-sm text-gray-500">{profile?.role || "Buyer"}{profile?.market ? ` · ${profile.market}` : ""}{profile?.phone ? ` · ${profile.phone}` : ""}</p>
-                    <button disabled={profileBusy} className="mt-4 rounded-xl bg-brand px-5 py-3 text-sm font-bold text-white disabled:opacity-60">{profileBusy ? "Saving…" : "Save profile"}</button>
-                  </div>
-                </form>
-              </section>
 
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="text-sm font-semibold text-slate-700">Full Name
+                <input required maxLength={80} value={profileForm.name} onChange={(event) => setProfileForm((current) => ({ ...current, name: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-base sm:text-sm" />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Display Name
+                <input maxLength={60} value={profileForm.display_name} onChange={(event) => setProfileForm((current) => ({ ...current, display_name: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-base sm:text-sm" />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Email
+                <input type="email" readOnly value={user?.email ?? ""} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base text-slate-500 sm:text-sm" />
+              </label>
+              <label className="text-sm font-semibold text-slate-700">Phone Number
+                <input type="tel" maxLength={30} value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-base sm:text-sm" />
+              </label>
+              <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Default Market / City
+                <input maxLength={100} value={profileForm.market} onChange={(event) => setProfileForm((current) => ({ ...current, market: event.target.value }))} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-base sm:text-sm" placeholder="e.g. Mile 12 Market, Lagos" />
+              </label>
+              <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Bio
+                <textarea maxLength={500} rows={3} value={profileForm.bio} onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-base sm:text-sm" placeholder="A short introduction (optional)" />
+              </label>
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 sm:col-span-2">
+                <span><span className="block text-sm font-semibold">ADMIN MODE</span><span className="text-xs text-slate-500">Administrator access is managed securely by your account.</span></span>
+                <input type="checkbox" role="switch" aria-label="Admin mode (managed by account)" checked={profile?.role === "admin"} readOnly disabled className="h-5 w-5 accent-emerald-700" />
+              </div>
             </div>
-          )}
-        </main>
+          </form>
+        </section>
+
+        <details className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <summary className="cursor-pointer list-none text-lg font-extrabold marker:hidden">Preferences, notifications and data <span className="float-right text-slate-400 group-open:rotate-90">›</span></summary>
+          <div className="mt-4 space-y-5">
+            <section className="rounded-xl border border-slate-100 p-4">
+              <h2 className="font-bold">Profile display</h2>
+              <p className="mt-1 text-sm text-slate-500">Choose whether the MARKET EYE intro appears when you open the app.</p>
+              <div className="mt-3 divide-y">
+                {toggles.slice(0, 1).map(([name, label]) => (
+                  <label key={name} className="flex min-h-14 items-center justify-between gap-4 py-3">
+                    <span className="text-sm font-medium">{label}</span>
+                    <input type="checkbox" name={name} checked={Boolean(settings[name])} onChange={saveSettings} className="h-5 w-5 accent-emerald-700" />
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            {profile?.role === "seller" && <section className="rounded-xl border border-slate-100 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-extrabold">Store details</h2>
+                  <p className="mt-1 text-sm text-slate-500">{profile.store_name || "Your store"} · WhatsApp {profile.whatsapp_number || "not set"}</p>
+                  <p className="mt-1 text-xs text-slate-500">These details appear with your approved price listings.</p>
+                </div>
+                <button type="button" onClick={() => setEditingStore((current) => !current)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold hover:border-emerald-500 hover:text-emerald-700">{editingStore ? "Cancel" : "Edit Store"}</button>
+              </div>
+              {editingStore && <form onSubmit={saveStore} className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="text-sm font-semibold">Store name<input required value={storeForm.store_name} onChange={(event) => setStoreForm((current) => ({ ...current, store_name: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-base sm:text-sm" placeholder="e.g. Mama Nkechi Stores" /></label>
+                <label className="text-sm font-semibold">WhatsApp number<input required type="tel" value={storeForm.whatsapp_number} onChange={(event) => setStoreForm((current) => ({ ...current, whatsapp_number: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-base sm:text-sm" placeholder="+234 801 234 5678" /></label>
+                <label className="text-sm font-semibold sm:col-span-2">WhatsApp group link (optional)<input type="url" value={storeForm.group_link} onChange={(event) => setStoreForm((current) => ({ ...current, group_link: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-base sm:text-sm" placeholder="https://chat.whatsapp.com/..." /></label>
+                <label className="flex items-center gap-3 text-sm font-semibold sm:col-span-2"><input type="checkbox" checked={storeForm.show_whatsapp} onChange={(event) => setStoreForm((current) => ({ ...current, show_whatsapp: event.target.checked }))} className="h-5 w-5 accent-emerald-700" />Show my WhatsApp contact on my price listings</label>
+                <button disabled={storeBusy} className="rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white disabled:opacity-60 sm:col-span-2">{storeBusy ? "Saving…" : "Save store details"}</button>
+              </form>}
+            </section>}
+
+            <section className="rounded-xl border border-slate-100 p-4">
+              <h2 className="text-lg font-extrabold">Privacy, notifications and data</h2>
+              <div className="mt-2 divide-y">{toggles.slice(1).map(([name, label]) => <label key={name} className="flex min-h-14 items-center justify-between gap-4 py-3"><span className="text-sm font-medium">{label}</span><input type="checkbox" name={name} checked={Boolean(settings[name])} onChange={saveSettings} className="h-5 w-5 accent-emerald-700" /></label>)}</div>
+              <p className="my-3 text-sm text-slate-500">Profile photos are compressed before upload. Voice recording and network quality depend on your browser and device.</p>
+              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                <div className="w-full">
+                  <p className="mb-2 text-sm text-slate-600">Allow MARKET EYE to send message, call and daily price brief alerts.</p>
+                  <button type="button" onClick={() => void enableNotifications()} disabled={pushLoading} className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white">{pushLoading ? "Enabling…" : "Enable push notifications"}</button>
+                </div>
+                <button type="button" onClick={clearCache} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Clear cached prices</button>
+                <button type="button" onClick={() => goTo("pending-sync")} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Pending sync ({queueLength})</button>
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-slate-100 p-4">
+              <h2 className="text-lg font-extrabold">Data usage</h2>
+              <p className="mt-2 text-sm text-slate-600">Usage is estimated by your browser; MARKET EYE does not receive a precise network-byte counter.</p>
+              <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-1/4 rounded-full bg-emerald-600" /></div>
+              <p className="mt-2 text-xs text-slate-500">Price cache: {localStorage.getItem("market-eye-price-cache") ? "available" : "empty"} · Pending offline items: {queueLength}</p>
+            </section>
+          </div>
+        </details>
       </div>
+
+      {profileChanged && <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur md:bottom-0 md:ml-64 md:p-4">
+        <div className="mx-auto flex max-w-6xl flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={discardProfileChanges} disabled={profileBusy} className="min-h-11 w-full rounded-xl border border-slate-200 px-5 text-sm font-bold text-slate-700 disabled:opacity-50 sm:w-auto">Discard</button>
+          <button type="submit" form="profile-details-form" disabled={profileBusy} className="min-h-11 w-full rounded-xl bg-emerald-600 px-5 text-sm font-bold text-white disabled:opacity-50 sm:w-auto">{profileBusy ? "Saving…" : "Save Changes"}</button>
+        </div>
+      </div>}
     </div>
   );
 }
