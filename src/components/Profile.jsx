@@ -350,10 +350,6 @@ export default function Profile({ goTo, section = "profile" }) {
               <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Bio
                 <textarea maxLength={500} rows={3} value={profileForm.bio} onChange={(event) => setProfileForm((current) => ({ ...current, bio: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-base sm:text-sm" placeholder="A short introduction (optional)" />
               </label>
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 sm:col-span-2">
-                <span><span className="block text-sm font-semibold">ADMIN MODE</span><span className="text-xs text-slate-500">Administrator access is managed securely by your account.</span></span>
-                <input type="checkbox" role="switch" aria-label="Admin mode (managed by account)" checked={profile?.role === "admin"} readOnly disabled className="h-5 w-5 accent-emerald-700" />
-              </div>
             </div>
           </form>
         </section>
